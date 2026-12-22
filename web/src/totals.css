@@ -1,0 +1,101 @@
+.total-heading strong {
+	display: block;
+	margin-top: 3px;
+	color: var(--accent-strong);
+	font-size: 13px;
+	font-weight: 630;
+}
+.total-heading strong span {
+	color: var(--muted);
+	font-weight: 470;
+	font-size: 12px;
+}
+@media (max-width: 710px) {
+	.with-totals:not(.works-table),
+	.with-totals:not(.works-table) > tbody {
+		display: block;
+	}
+	.with-totals:not(.works-table) > thead,
+	.works-table.with-totals > thead {
+		display: block;
+	}
+	.with-totals > thead > tr {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 9px;
+		padding: 12px var(--unit);
+		border-top: 1px solid var(--line);
+		background: #f6f8fb;
+	}
+	.with-totals > thead th:not(.total-heading) {
+		display: none;
+	}
+	.with-totals > thead th.total-heading {
+		padding: 0;
+		border: 0;
+		white-space: normal;
+		overflow-wrap: anywhere;
+	}
+	.company-table .total-heading:nth-child(4),
+	.payments-table .total-heading:nth-child(4),
+	.works-table .total-heading:nth-last-child(2) {
+		text-align: right;
+	}
+	.works-table .total-heading.right {
+		grid-column: 2;
+		grid-row: 1;
+	}
+	.works-table .total-heading strong span {
+		display: block;
+	}
+	.works-table .total-heading:has(strong span) > span {
+		display: none;
+	}
+	:is(.company-table, .payments-table) > tbody > tr {
+		display: grid;
+		grid-template-columns: 1fr auto;
+		align-items: center;
+		gap: 8px;
+		padding: var(--unit);
+		border-top: 1px solid var(--line);
+	}
+	:is(.company-table, .payments-table) > tbody > tr > td {
+		padding: 0;
+		border: none;
+		max-width: none;
+		min-width: 0;
+	}
+	.company-table td:nth-child(2),
+	.company-table td:nth-child(3),
+	.payments-table td:nth-child(5) {
+		color: var(--muted);
+		grid-column: 1 / -1;
+	}
+	.company-table td:nth-child(4),
+	.payments-table td:nth-child(4) {
+		grid-area: 1 / 2;
+		text-align: right;
+	}
+	.company-table td:nth-child(3)::before {
+		content: "Ставка за час · ";
+	}
+	.company-table td:nth-child(4)::before {
+		display: block;
+		content: "Долг";
+		color: var(--muted);
+		font-size: 12px;
+	}
+	.company-table td:nth-child(5) {
+		grid-column: 1 / -1;
+	}
+	.company-table .actions {
+		justify-content: space-between;
+	}
+	.payments-table td:nth-child(2) {
+		grid-column: 1 / -1;
+	}
+	.payments-table td:nth-child(6) {
+		grid-area: 3 / 2;
+		justify-self: end;
+	}
+}

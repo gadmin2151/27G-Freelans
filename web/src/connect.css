@@ -1,0 +1,64 @@
+.keys h2,
+.key-presets {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 12px;
+}
+.keys h2 {
+	margin-right: auto;
+}
+.keys .empty {
+	min-height: 145px;
+}
+.keys td:first-child {
+	overflow-wrap: anywhere;
+	white-space: normal;
+}
+.keys .tools,
+.key-guide .section-head {
+	flex-wrap: wrap;
+}
+.panel.key-guide {
+	max-width: none;
+	margin-top: var(--gap);
+}
+.key-guide details {
+	width: 100%;
+	min-width: 0;
+}
+.key-guide summary {
+	cursor: pointer;
+	color: var(--accent);
+	font-weight: 550;
+}
+.key-endpoints {
+	width: 100%;
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
+	gap: var(--gap);
+}
+.key-endpoints pre {
+	margin-top: 8px;
+}
+.key-guide p {
+	overflow-wrap: anywhere;
+}
+.key-guide details p,
+.key-guide details pre {
+	margin: 10px 0;
+}
+.key-presets a {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+}
+@media (max-width: 600px) {
+	.keys .tools .search {
+		flex-basis: 100%;
+		order: 3;
+	}
+	.keys .tools .search input {
+		max-width: none;
+	}
+}

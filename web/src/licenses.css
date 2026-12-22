@@ -1,0 +1,163 @@
+.license-summary {
+	border-top: 1px solid var(--line);
+	padding: 14px var(--unit);
+	display: grid;
+	gap: 12px;
+}
+.license-counts {
+	display: grid;
+	grid-template-columns: repeat(5, minmax(0, 1fr)) auto;
+	gap: 5px;
+}
+.license-stat,
+.license-forecast > div {
+	padding: 10px;
+	border-radius: 7px;
+	font-size: 12px;
+	color: var(--muted);
+	text-align: left;
+}
+.license-stat strong,
+.license-forecast strong {
+	display: block;
+	margin-top: 4px;
+	color: var(--ink);
+	font-size: 18px;
+	font-weight: 610;
+}
+.license-stat:last-child {
+	background: var(--surface);
+}
+button.license-stat:is(:hover, [aria-pressed="true"]) {
+	background: var(--accent-soft);
+	color: var(--accent-strong);
+}
+.license-forecast-toggle {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px 14px;
+	font-size: 13px;
+}
+.license-forecast-toggle strong {
+	margin-left: auto;
+	font-weight: 550;
+}
+.license-forecast-toggle .segments button {
+	white-space: nowrap;
+	min-height: 24px;
+}
+.license-forecast {
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	gap: 7px;
+}
+.license-forecast > div {
+	background: var(--surface);
+}
+.license-forecast strong {
+	font-size: 14px;
+}
+.license-caption {
+	overflow-wrap: anywhere;
+}
+.license-group th {
+	background: #fbfcfe;
+	white-space: normal;
+	padding-block: 8px;
+	font-size: 13px;
+	overflow-wrap: anywhere;
+}
+.license-group .actions {
+	flex-wrap: wrap;
+}
+.license-location {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	color: var(--muted);
+	font-weight: 480;
+}
+.license-location svg {
+	flex: none;
+}
+.license-bill {
+	color: var(--muted);
+}
+.licenses > tbody > tr > td:first-child {
+	min-width: 145px;
+}
+.licenses > tbody > tr > td:last-child {
+	width: 1%;
+}
+@media (max-width: 1190px) {
+	.license-counts {
+		grid-template-columns: repeat(3, 1fr);
+	}
+}
+@media (max-width: 710px) {
+	.license-counts,
+	.license-forecast {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+	.license-stat {
+		border: 1px solid var(--line);
+		font-size: 11px;
+	}
+	.license-stat strong {
+		font-size: 15px;
+		overflow-wrap: anywhere;
+	}
+	.licenses,
+	.licenses > tbody {
+		display: block;
+	}
+	.licenses > thead {
+		display: none;
+	}
+	.licenses > tbody > tr:not(.license-group) {
+		display: grid;
+		padding: var(--unit);
+		grid-template-columns: minmax(0, 1fr) auto;
+		align-items: center;
+		border-top: 1px solid var(--line);
+		gap: 9px;
+	}
+	.licenses .license-group,
+	.licenses .license-group th {
+		display: block;
+	}
+	.licenses > tbody > tr > td {
+		border: 0;
+		max-width: none;
+		padding: 0;
+	}
+	.licenses > tbody > tr > td:first-child {
+		min-width: 0;
+	}
+	.licenses .license-payer {
+		grid-column: 1 / -1;
+		grid-row: 2;
+	}
+	.license-payer::before {
+		content: "Плательщик · ";
+		color: var(--muted);
+	}
+	.license-bill {
+		font-size: 12px;
+		text-align: right;
+	}
+	.license-bill::before {
+		content: "Далее · ";
+	}
+	.licenses > tbody > tr > td:last-child {
+		grid-column: 1 / -1;
+		width: auto;
+	}
+	.licenses > tbody > tr > td > .actions {
+		justify-content: flex-end;
+	}
+	.licenses > tbody > tr > td > .actions .link {
+		margin-right: auto;
+	}
+}

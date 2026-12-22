@@ -1,0 +1,17 @@
+*
+!app/
+!app/*.py
+!app/*.sql
+!requirements.txt
+!web/
+!web/package.json
+!web/pnpm-lock.yaml
+!web/pnpm-workspace.yaml
+!web/tsconfig.json
+!web/index.html
+!web/docs-assets.mjs
+!web/src/
+!web/src/**
+web/node_modules
+web/dist
+app/__pycache__

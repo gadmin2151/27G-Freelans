@@ -1,0 +1,75 @@
+.currency-form {
+	max-width: 680px;
+}
+.currency-intro,
+.currency-actions,
+.currency-preview {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+}
+.currency-intro,
+.currency-actions {
+	padding: var(--unit);
+}
+.currency-intro {
+	border-bottom: 1px solid var(--line);
+}
+.currency-intro p {
+	margin-top: 3px;
+}
+.currency-fields {
+	display: grid;
+	gap: 13px;
+	padding: var(--unit);
+}
+.currency-fields select {
+	max-width: 350px;
+}
+.currency-warning {
+	display: grid;
+	gap: 10px;
+	padding: 15px;
+	background: #fff7e9;
+	color: #714608;
+	border-radius: 8px;
+	border: 1px solid #f2d6a4;
+}
+.currency-preview {
+	flex-wrap: wrap;
+	gap: 8px;
+	font-size: 13px;
+}
+.currency-preview strong {
+	white-space: nowrap;
+}
+.currency-warning .check {
+	white-space: normal;
+	color: inherit;
+	align-items: flex-start;
+	line-height: 1.6;
+}
+.currency-warning input {
+	flex: none;
+	margin-top: 2px;
+}
+.currency-actions {
+	flex-wrap: wrap;
+	border-top: 1px solid var(--line);
+}
+.currency-actions > span {
+	margin-right: auto;
+	font-size: 13px;
+	color: var(--muted);
+}
+@media (max-width: 525px) {
+	.currency-fields select {
+		width: 100%;
+	}
+	.currency-actions > span {
+		width: 100%;
+	}
+	.currency-actions button {
+		flex: auto;
+	}
+}

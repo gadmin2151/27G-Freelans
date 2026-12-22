@@ -1,0 +1,476 @@
+const { chromium } = require("playwright");
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const os = require("node:os");
+const { spawn } = require("node:child_process");
+const { createHash, randomBytes } = require("node:crypto");
+const { once } = require("node:events");
+const fs = require("node:fs");
+const { createInterface } = require("node:readline");
+
+async function listen(child) {
+	const lines = createInterface({ input: child.stderr });
+	const timer = setTimeout(() => child.kill(), 15000);
+	try {
+		for await (const line of lines) {
+			const match = line.match(
+				/Uvicorn running on (http:\/\/127\.0\.0\.1:\d+)/,
+			);
+			if (match) return match[1];
+		}
+		throw new Error("Isolated server failed to start");
+	} finally {
+		clearTimeout(timer);
+		lines.close();
+	}
+}
+
+async function test() {
+	const browser = await chromium.launch({ headless: true });
+	const temp = fs.mkdtempSync(path.join(os.tmpdir(), "worktask-test-"));
+	const token = randomBytes(32).toString("hex");
+	const password = randomBytes(18).toString("hex");
+	const server = spawn(
+		".venv/bin/python",
+		[
+			"-m",
+			"uvicorn",
+			"app.main:create_app",
+			"--factory",
+			"--no-access-log",
+			"--no-use-colors",
+			"--host",
+			"127.0.0.1",
+			"--port",
+			"0",
+		],
+		{
+			cwd: path.resolve(__dirname, ".."),
+			env: {
+				...process.env,
+				WORKTASK_DB: path.join(temp, "test.sqlite3"),
+				WORKTASK_TOKEN_SHA256: createHash("sha256").update(token).digest("hex"),
+			},
+		},
+	);
+	try {
+		const url = await listen(server);
+		const page = await browser.newPage({
+			viewport: { width: 1440, height: 1000 },
+			locale: "ru-RU",
+		});
+		const errors = [];
+		page.setDefaultTimeout(5000);
+		page.on("pageerror", (e) => {
+			console.error(e.message);
+			errors.push(e.message);
+		});
+		page.on("console", (message) => {
+			if (message.type() === "error") errors.push(message.text().slice(0, 100));
+		});
+		page.on("response", (r) => {
+			if (!r.ok() && r.status() !== 304) console.error(r.status(), r.url());
+		});
+		const shot = async (name) =>
+			page.screenshot({
+				path: path.join(os.tmpdir(), `worktask-${name}.png`),
+			});
+		const button = (name) => page.getByRole("button", { name, exact: true });
+		const signUp = async (target, secret) => {
+			await target.locator("#password").fill(secret);
+			await target.locator("#confirm").fill(secret);
+			await target.locator(".signin button[type=submit]").click();
+		};
+		const mobile = async (name) => {
+			await page.setViewportSize({ width: 390, height: 844 });
+			await page.waitForFunction(() => {
+				const graph = document.querySelector(".plot svg");
+				return (
+					!graph ||
+					Math.abs(graph.viewBox.baseVal.width - graph.clientWidth) < 1
+				);
+			});
+			assert.ok(
+				await page
+					.locator(".plot text")
+					.evaluateAll((labels) => labels.every((el) => el.getBBox().x >= 0)),
+			);
+			await shot(name);
+			assert.equal(
+				await page.evaluate(() => document.documentElement.scrollWidth),
+				390,
+			);
+			await page.setViewportSize({ width: 1440, height: 1000 });
+		};
+		await page.goto(`${url}/docs`);
+		await page.locator(".swagger-ui .opblock").first().waitFor();
+		await page
+			.getByRole("button", { name: /Authorize/ })
+			.first()
+			.click();
+		await page.locator(".auth-container input").first().fill(token);
+		await page.locator(".auth-container button.authorize").click();
+		await page.locator(".dialog-ux button.close-modal").click();
+		const summary = page
+			.locator(".opblock")
+			.filter({ hasText: "/api/v1/report" })
+			.first();
+		await summary.locator(".opblock-summary").click();
+		await summary.locator("button.try-out__btn").click();
+		const response = page.waitForResponse(
+			(r) => r.url() === `${url}/api/v1/report`,
+		);
+		await summary.locator("button.execute").click();
+		assert.equal((await response).status(), 200);
+		await page.goto(url);
+		await page.locator("#owner").waitFor();
+		await page.evaluate(() => document.fonts.ready);
+		await shot("setup");
+		await mobile("setup-mobile");
+		await page.locator("input[type=file]").setInputFiles({
+			name: "worktask.token",
+			mimeType: "text/plain",
+			buffer: Buffer.from(token),
+		});
+		await page.waitForFunction(
+			() => document.querySelector("#owner").value.length === 64,
+		);
+		await signUp(page, password);
+		await page.locator(".metrics").waitFor();
+		await page.reload();
+		await page.locator(".plot").waitFor();
+		await page
+			.getByText("Нет работ за выбранный период", { exact: false })
+			.waitFor();
+		const debts = page.getByRole("region", {
+			name: "Задолженность за всё время",
+		});
+		const owed = debts.getByRole("button", { name: /Общий долг/ });
+		const overdue = debts.getByRole("button", { name: /Просрочено/ });
+		const licenses = debts.getByRole("button", { name: /Долг по лицензиям/ });
+		const amount = async (widget, expected) => {
+			const value = widget.locator(".metric-value");
+			await value.waitFor();
+			assert.equal(
+				(await value.textContent()).replaceAll(/\s/g, ""),
+				`${expected}MDL`,
+			);
+		};
+		await amount(owed, "0");
+		await debts.getByText("Неоплаченных чеков нет").waitFor();
+		await shot("empty");
+		await button("Свернуть меню").click();
+		await button("Развернуть меню").click();
+		await button("Пользователи").click();
+		await button("Новый пользователь").click();
+		const modal = page.getByRole("dialog");
+		await modal.locator("[name=login]").fill("reader");
+		await modal.locator("[name=name]").fill("Сотрудник");
+		await shot("rights");
+		await button("Сохранить").click();
+		const activation = await modal
+			.getByLabel("Код активации", { exact: true })
+			.inputValue();
+		await button("Готово").click();
+		await page.getByText("Ожидает входа").waitFor();
+		await shot("users");
+		const reader = await browser.newPage({
+			locale: "ru-RU",
+			viewport: { width: 390, height: 844 },
+		});
+		reader.setDefaultTimeout(5000);
+		reader.on("pageerror", (e) => errors.push(e.message));
+		await reader.goto(url);
+		await reader.getByText("Ввести код активации").click();
+		await reader.locator("[name=code]").fill(activation);
+		await signUp(reader, randomBytes(18).toString("hex"));
+		await reader.getByText("Нет работ за выбранный период").waitFor();
+		await reader.getByRole("button", { name: "Меню" }).click();
+		await reader.getByRole("button", { name: "Компании" }).waitFor();
+		for (const name of [
+			"Добавить работу",
+			"Пользователи",
+			"Отчёты",
+			"Оплаты",
+		]) {
+			assert.equal(
+				await reader.getByRole("button", { name, exact: true }).count(),
+				0,
+			);
+		}
+		await reader.close();
+		await button("Моя учётная запись").click();
+		await button("Выйти").click();
+		await button("Войти").waitFor();
+		await shot("login");
+		await page.locator("[name=login]").fill("gadmin");
+		await page.locator("#current_password").fill(password);
+		await button("Войти").click();
+		await button("Обзор").click();
+		await button("Добавить работу").first().click();
+		await shot("form");
+		const dialog = page.getByRole("dialog").last();
+		const submit = () => dialog.locator("button[type=submit]").click();
+		await dialog.locator("[name=title]").fill("Работа через посредника");
+		await button("Добавить клиента").click();
+		await dialog.locator("[name=name]").fill("Новый клиент SRL");
+		await dialog.locator("#rate").fill("500");
+		await submit();
+		await button("Добавить плательщика").click();
+		await dialog.locator("[name=name]").fill("Demo Partner SRL");
+		await submit();
+		await dialog.getByLabel("Часы").fill("2");
+		await dialog.getByLabel("Минуты").fill("30");
+		assert.equal(
+			(await dialog.locator(".total strong").textContent()).replaceAll(
+				/\s/g,
+				"",
+			),
+			"1250MDL",
+		);
+		await submit();
+		await button("Работа через посредника").click();
+		await dialog.getByText("Demo Partner SRL", { exact: true }).waitFor();
+		await button("Внести оплату").click();
+		await dialog.locator("#payment").fill("250,40");
+		await submit();
+		await dialog.getByText(/999,60/).waitFor();
+		await shot("details");
+		await page.keyboard.press("Escape");
+		await button("Обзор").click();
+		await amount(owed, "999,60");
+		await debts.getByRole("button", { name: /Demo Partner SRL/ }).click();
+		await button("Работа через посредника").click();
+		assert.equal(
+			await page.getByLabel("Период", { exact: true }).inputValue(),
+			"all",
+		);
+		assert.equal(
+			await page.getByLabel("Статус", { exact: true }).inputValue(),
+			"outstanding",
+		);
+		assert.equal(
+			await page
+				.getByLabel("Все плательщики")
+				.locator("option:checked")
+				.textContent(),
+			"Demo Partner SRL",
+		);
+		await button("Отменить оплату").click();
+		await button("Подтвердить отмену").click();
+		await dialog.getByText("Отменена").waitFor();
+		await page.keyboard.press("Escape");
+		await button("Обзор").click();
+		await amount(owed, "1250");
+		await button("Подписки").click();
+		await button("Добавить подписку").click();
+		await dialog.locator("[name=title]").fill("Лицензия для проверки");
+		await dialog
+			.getByLabel("Выберите клиента")
+			.selectOption({ label: "Новый клиент SRL" });
+		await dialog.locator("#price").fill("1350");
+		const first = dialog.getByLabel("Начало подписки");
+		const month = await first.inputValue();
+		assert.match(month, /^\d{4}-\d{2}-01$/);
+		assert.equal(await dialog.locator("[name=days]").count(), 0);
+		const monthlyDue = dialog.getByLabel("Дата оплаты", { exact: true });
+		assert.equal(await monthlyDue.inputValue(), "");
+		await monthlyDue.fill(month);
+		const prev = new Date(month);
+		prev.setUTCMonth(prev.getUTCMonth() - 1, 15);
+		await first.fill(prev.toISOString().slice(0, 10));
+		await shot("subscription");
+		await submit();
+		await page.getByText("Лицензия для проверки", { exact: true }).waitFor();
+		await page
+			.getByRole("row")
+			.filter({ hasText: "Лицензия для проверки" })
+			.getByText("Чеки", { exact: true })
+			.click();
+		await button("Лицензия для проверки").first().click();
+		const firstDay = month.split("-").reverse().join(".");
+		await dialog
+			.locator("dd")
+			.getByText(firstDay, { exact: true })
+			.first()
+			.waitFor();
+		assert.equal(
+			await dialog.locator("dd").getByText(firstDay, { exact: true }).count(),
+			2,
+		);
+		await dialog
+			.getByText("Новый клиент SRL", { exact: true })
+			.first()
+			.waitFor();
+		await page.keyboard.press("Escape");
+		await button("Компании").click();
+		await page
+			.getByRole("row")
+			.filter({ hasText: "Новый клиент SRL" })
+			.getByText("Отчёт", { exact: true })
+			.click();
+		await page.locator("tbody").getByText("Demo Partner SRL").waitFor();
+		await button("По месяцам").click();
+		await shot("report");
+		await button("Сроки долга").click();
+		await page.getByRole("columnheader", { name: "Без просрочки" }).waitFor();
+		await page.locator("tbody").getByText("Demo Partner SRL").waitFor();
+		const csv = page.waitForEvent("download");
+		await button("Чеки CSV").click();
+		const file = await csv;
+		assert.equal(await file.failure(), null);
+		assert.match(
+			require("node:fs").readFileSync(await file.path(), "utf8"),
+			/Работа через посредника/,
+		);
+		await button("Обзор").click();
+		await amount(owed, "3950");
+		await amount(licenses, "2700");
+		await licenses.click();
+		await button("Лицензия для проверки").first().waitFor();
+		assert.equal(await button("Лицензия для проверки").count(), 2);
+		assert.equal(await button("Работа через посредника").count(), 0);
+		await button("Обзор").click();
+		await button("Предыдущий месяц").click();
+		await page
+			.locator(".metrics")
+			.getByText(/1\s350/)
+			.first()
+			.waitFor();
+		await amount(owed, "3950");
+		await overdue.click();
+		await button("Лицензия для проверки").first().waitFor();
+		assert.equal(
+			await page.getByLabel("Период", { exact: true }).inputValue(),
+			"all",
+		);
+		assert.equal(
+			await page.getByLabel("Статус", { exact: true }).inputValue(),
+			"overdue",
+		);
+		await button("Обзор").click();
+		await owed.click();
+		await button("Работа через посредника").waitFor();
+		assert.equal(await button("Лицензия для проверки").count(), 2);
+		await button("Обзор").click();
+		await button("Все плательщики").click();
+		await page.getByRole("combobox", { name: "За период" }).waitFor();
+		assert.equal(await page.getByLabel("За период").inputValue(), "all");
+		await button("Обзор").click();
+		await button("Следующий месяц").click();
+		await page.locator(".metrics").waitFor();
+		await page
+			.getByRole("button", { name: "Работа через посредника" })
+			.waitFor();
+		await page.locator(".toast").waitFor({ state: "hidden" });
+		await page.mouse.move(0, 0);
+		await shot("desktop");
+		await mobile("mobile");
+		await owed.click();
+		const all = page.getByRole("checkbox", { name: "Выбрать все на странице" });
+		const boxes = page.getByRole("checkbox", { name: /Выбрать чек №/ });
+		const settle = button("Отметить оплаченными");
+		await all.check();
+		assert.equal(await page.locator("tbody input:checked").count(), 3);
+		await button("Снять выбор").click();
+		assert.equal(await settle.count(), 0);
+		await boxes.first().check();
+		await page.getByLabel("Тип работы").selectOption("monthly");
+		await button("Лицензия для проверки").first().waitFor();
+		assert.equal(await page.locator("tbody input:checked").count(), 0);
+		await page.getByLabel("Тип работы").selectOption("");
+		await button("Работа через посредника").click();
+		await button("Внести оплату").click();
+		await dialog.locator("#payment").fill("250,40");
+		await submit();
+		await dialog.getByText(/999,60/).waitFor();
+		await page.keyboard.press("Escape");
+		await all.check();
+		await boxes.last().uncheck();
+		assert.equal(await all.evaluate((el) => el.indeterminate), true);
+		await page
+			.locator(".selection-bar")
+			.getByText(/2\s349,60/)
+			.waitFor();
+		await page.locator(".toast").waitFor({ state: "hidden" });
+		await shot("selection");
+		await mobile("selection-mobile");
+		await settle.click();
+		await dialog.getByText(/2\s349,60/).waitFor();
+		assert.equal(await dialog.locator("input[name=date]").inputValue(), "");
+		await shot("confirm");
+		await button("Отмена").click();
+		assert.equal(await page.locator("tbody input:checked").count(), 2);
+		await settle.click();
+		await button("Подтвердить оплату").click();
+		await page.getByText(/Оплачено 2 · 2\s349,60 MDL/).waitFor();
+		await all.waitFor();
+		assert.equal(await boxes.count(), 1);
+		assert.equal(await page.locator("tbody input:checked").count(), 0);
+		await button("Обзор").click();
+		await amount(owed, "1350");
+		await amount(licenses, "1350");
+		await amount(overdue, "1350");
+		await owed.click();
+		await boxes.first().check();
+		await settle.click();
+		await dialog
+			.locator("input[name=date]")
+			.fill(prev.toISOString().slice(0, 10));
+		await button("Подтвердить оплату").click();
+		await page
+			.getByText("Нет работ за выбранный период", { exact: false })
+			.waitFor();
+		await button("Обзор").click();
+		await amount(owed, "0");
+		await debts.getByText("Неоплаченных чеков нет").waitFor();
+		// Verify page-local selection and persistence across pages of the same filter.
+		await button("Подписки").click();
+		await button("Добавить подписку").click();
+		await dialog.locator("[name=title]").fill("Архивная лицензия");
+		await dialog
+			.getByLabel("Выберите клиента")
+			.selectOption({ label: "Новый клиент SRL" });
+		await dialog.locator("#price").fill("10");
+		await first.fill("2021-01-01");
+		await dialog.locator("[name=end]").fill("2022-09-30");
+		await submit();
+		await page.getByText("Архивная лицензия", { exact: true }).waitFor();
+		await button("Обзор").click();
+		await amount(owed, "210");
+		await amount(overdue, "0");
+		await owed.click();
+		await all.check();
+		assert.equal(await page.locator("tbody input:checked").count(), 20);
+		await button("Далее").click();
+		await all.waitFor();
+		assert.equal(await boxes.count(), 1);
+		assert.equal(await all.isChecked(), false);
+		await all.check();
+		await button("Назад").click();
+		await all.waitFor();
+		assert.ok(await all.isChecked());
+		await settle.click();
+		assert.equal(await dialog.locator(".settlement-list > div").count(), 21);
+		await button("Подтвердить оплату").click();
+		await page
+			.getByText("Нет работ за выбранный период", { exact: false })
+			.waitFor();
+		await button("Обзор").click();
+		await amount(owed, "0");
+		assert.deepEqual(errors, []);
+		console.log("Isolated browser workflow passed. Screenshots:", os.tmpdir());
+	} finally {
+		if (server.exitCode === null && server.signalCode === null) {
+			const stopped = once(server, "exit");
+			server.kill();
+			await stopped;
+		}
+		fs.rmSync(temp, { recursive: true, force: true });
+		await browser.close();
+	}
+}
+test().catch((e) => {
+	console.error(e);
+	process.exitCode = 1;
+});

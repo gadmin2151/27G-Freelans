@@ -1,125 +1,114 @@
-.brand {
-	font-size: 16px;
-	letter-spacing: -0.035em;
-	padding-left: 9px;
-	white-space: nowrap;
-}
-.brand img {
-	flex: none;
-	border-radius: 7px;
-}
 .access-page {
+	background: #fffdfa;
+	display: grid;
+	grid-template-columns: 52% minmax(0, 1fr);
 	min-height: 100dvh;
-	display: grid;
-	place-items: center;
-	padding: 40px;
-	background: linear-gradient(150deg, #edf2f6, #f6f8fb 52%, #edf2f6);
-}
-.access-shell {
-	width: min(960px, 100%);
-	display: grid;
-	grid-template-columns: 44% 56%;
-	background: white;
-	min-height: 566px;
-	border: 1px solid #dae2e9;
-	border-radius: 18px;
-	overflow: hidden;
-	box-shadow:
-		0 22px 54px #1935520e,
-		0 4px 12px #19355205;
 }
 .access-cover {
-	position: relative;
-	isolation: isolate;
+	position: sticky;
+	top: 0;
+	height: 100dvh;
 	overflow: hidden;
+	container-type: size;
+	background: var(--night);
+}
+/* Keep the sun and the road aligned with the illustration's 1440 × 1080 viewBox. */
+.landscape {
+	position: absolute;
+	width: max(100cqw, 133.334cqh);
+	aspect-ratio: 4 / 3;
+	top: 50%;
+	left: 50%;
+	translate: -50% -50%;
+	background:
+		radial-gradient(circle 46cqh at 50% 36%, #ffe997d1, transparent),
+		linear-gradient(#e65660, #ff8058 25%, #ffb452 43%, #ffdd8b 55%);
+}
+.landscape::before,
+.landscape::after {
+	content: "";
+	position: absolute;
+}
+.landscape::before {
+	width: 18.75%;
+	aspect-ratio: 1;
+	border-radius: 50%;
+	top: 23.43%;
+	left: 40.42%;
+	background: linear-gradient(#fff6c6, #ffe092);
+}
+.landscape::after {
+	inset: 0;
+	background: url("./pass.svg?no-inline") center / cover no-repeat;
+}
+.access-body {
 	display: flex;
 	flex-direction: column;
-	align-items: flex-start;
-	padding: 46px 43px 34px;
-	color: white;
-	background:
-		radial-gradient(ellipse at 100% 60%, #164a62, transparent 68%),
-		linear-gradient(151deg, #142c42, #0b2237);
+	align-items: center;
+	padding: 64px 36px 24px;
+}
+.access-content {
+	width: min(100%, 404px);
+	margin-block: auto;
 }
 .wordmark {
 	display: flex;
-	gap: 13px;
 	align-items: center;
-	font-size: 21px;
-	letter-spacing: -0.8px;
-	white-space: nowrap;
+	gap: 14px;
+	margin-bottom: clamp(34px, 5.6vh, 62px);
 }
-.wordmark img {
-	box-shadow: 0 0 0 1px #ffffff24;
-	border-radius: 10px;
+.wordmark strong {
+	display: block;
+	font-size: 23px;
+	font-weight: 740;
+	letter-spacing: -0.045em;
 }
-.cover-title {
-	font-size: 41px;
-	font-weight: 610;
-	line-height: 1.15;
-	letter-spacing: -1.55px;
-	margin-top: 50px;
-}
-.cover-city {
-	position: absolute;
-	inset: auto 0 0;
-	aspect-ratio: 420 / 360;
-	background: url("./grid.svg?no-inline") center bottom / cover no-repeat;
-	z-index: -1;
+.wordmark span,
+.server-label {
+	color: var(--muted);
+	font-size: 13px;
 }
 .server-label {
 	font-size: 12px;
-	font-weight: 450;
-	color: #c3dae4;
-	margin-top: auto;
 	display: flex;
-	gap: 10px;
 	align-items: center;
-}
-.server-label i {
-	background: #46e3bb;
-	width: 7px;
-	height: 7px;
-	display: inline-block;
-	border-radius: 50%;
-	box-shadow: 0 0 0 4px #46e3bb18;
-}
-.access-body {
-	padding: 52px clamp(40px, 6vw, 72px);
-	align-self: center;
-	min-width: 0;
+	gap: 7px;
+	overflow-wrap: anywhere;
+	margin-top: 28px;
 }
 .signin {
 	display: flex;
 	flex-direction: column;
-	gap: 19px;
+	gap: 21px;
 }
 .signin h1 {
-	font-size: 29px;
-	font-weight: 650;
+	font-size: 34px;
+	font-weight: 710;
+	letter-spacing: -0.045em;
 }
 .signin > p:not(.error) {
-	color: #546981;
-	line-height: 1.6;
-	margin: -10px 0 6px;
+	color: var(--muted);
+	line-height: 1.55;
+	margin: -12px 0 7px;
+	font-size: 15px;
 }
 .signin label,
 .signin .field,
 .profile-form .field {
 	display: grid;
-	gap: 7px;
-	font-size: 13px;
-	font-weight: 560;
-	color: #30445e;
+	gap: 8px;
+	font-size: 14px;
+	font-weight: 590;
+	color: var(--ink);
 }
 .signin input,
 .profile-form input {
 	width: 100%;
-	height: 45px;
+	height: 48px;
 	color: var(--ink);
-	font-size: 14px;
-	border-radius: 8px;
-	padding: 10px 13px;
+	font-size: 15px;
+	border-radius: 10px;
+	padding: 10px 14px;
 	font-weight: 430;
 }
 .input-wrap {
@@ -128,6 +117,17 @@
 }
 .input-wrap > input {
 	padding-right: 44px;
+}
+.input-icon {
+	position: absolute;
+	top: 50%;
+	transform: translateY(-50%);
+	left: 15px;
+	color: var(--muted);
+	pointer-events: none;
+}
+.input-icon + input {
+	padding-left: 44px;
 }
 .input-wrap button.icon,
 .input-wrap .upload {
@@ -139,7 +139,7 @@
 	transform: translateY(-50%);
 	width: 36px;
 	height: 36px;
-	color: #647993;
+	color: var(--muted);
 }
 .input-wrap .upload {
 	overflow: hidden;
@@ -159,24 +159,24 @@
 }
 .signin small {
 	font-size: 12px;
-	color: #61738a;
+	color: var(--muted);
 	line-height: 1.5;
 	font-weight: 430;
 }
 .signin .primary {
 	margin-top: 5px;
-	min-height: 45px;
-	background: #126372;
-	font-size: 14px;
+	min-height: 49px;
+	font-size: 15px;
 	gap: 12px;
+	border-radius: 10px;
 }
-.signin .primary:hover:not(:disabled) {
-	background: #0a505e;
-}
-.access-body > .link {
-	margin: 21px auto 0;
+.access-content > .link {
+	margin: 18px auto 0;
 	display: flex;
-	color: #126372;
+	min-height: 36px;
+	color: var(--body);
+	font-size: 14px;
+	gap: 9px;
 }
 .profile-form.form {
 	padding: 0;
@@ -192,7 +192,7 @@
 	white-space: normal;
 }
 .users .actions svg {
-	color: #45627d;
+	color: var(--muted);
 }
 .rights {
 	border: 1px solid var(--line);
@@ -215,64 +215,56 @@
 .rights label.check input {
 	flex-shrink: 0;
 }
-@media (max-width: 910px) {
+@media (max-width: 970px) {
 	.access-page {
-		padding: 24px;
-	}
-	.access-shell {
-		grid-template-columns: 40% 60%;
-	}
-	.access-cover {
-		padding: 34px 24px;
-	}
-	.wordmark {
-		font-size: 18px;
-	}
-	.cover-title {
-		font-size: 35px;
-	}
-	.access-body {
-		padding: 40px 32px;
+		grid-template-columns: minmax(0, 1fr) 460px;
 	}
 }
-@media (max-width: 710px) {
+@media (max-width: 760px) {
 	.access-page {
-		padding: 16px;
-	}
-	.access-shell {
-		max-width: 454px;
-		display: block;
-		min-height: 0;
+		display: flex;
+		flex-direction: column;
 	}
 	.access-cover {
-		padding: 23px 24px;
-		gap: 6px;
+		position: relative;
+		height: clamp(136px, 26svh, 270px);
+	}
+	.landscape {
+		top: 58%;
 	}
 	.access-body {
-		padding: 30px 24px;
+		padding: 28px clamp(18px, 6vw, 36px) 18px;
+		flex: 1;
+	}
+	.wordmark {
+		margin-bottom: 26px;
+		gap: 11px;
 	}
 	.wordmark img {
-		width: 42px;
-		height: 42px;
+		width: 44px;
+		height: 44px;
 	}
-	.cover-title,
-	.server-label {
-		display: none;
-	}
-	.cover-city {
-		display: none;
+	.wordmark strong {
+		font-size: 20px;
 	}
 	.signin h1 {
-		font-size: 24px;
+		font-size: 27px;
 	}
 	.signin {
 		gap: 16px;
+	}
+	.signin > p:not(.error) {
+		font-size: 14px;
+		margin: -8px 0 4px;
 	}
 	.signin input {
 		font-size: 16px;
 	}
 	.signin input::placeholder {
 		font-size: 13px;
+	}
+	.access-content > .link {
+		margin-top: 12px;
 	}
 	.rights {
 		grid-template-columns: minmax(0, 1fr);

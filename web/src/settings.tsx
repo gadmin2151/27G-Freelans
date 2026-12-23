@@ -35,7 +35,7 @@ function CurrencyForm({ settings }: { settings: LedgerSettings }) {
 	return (
 		<form className="panel currency-form" onSubmit={submit}>
 			<div className="currency-intro">
-				<span className="tint cobalt">
+				<span className="tint gold">
 					<Coins size={20} />
 				</span>
 				<div>

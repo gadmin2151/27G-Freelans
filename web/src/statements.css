@@ -93,7 +93,7 @@
 		white-space: normal;
 	}
 	.statements tfoot tr {
-		background: #f6f8fb;
+		background: var(--surface);
 	}
 	.statements [colspan],
 	.statements tbody td:nth-child(3),

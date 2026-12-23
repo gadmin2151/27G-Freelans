@@ -23,6 +23,7 @@ import {
 	X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { SignIn, Users } from "./access";
 import { Connect } from "./connect";
@@ -52,6 +53,7 @@ import { Settings } from "./settings";
 import { Companies, Payments, Subscriptions, Works } from "./worklist";
 import "./style.css";
 import "./access.css";
+import "./motion.css";
 
 const pages = {
 	overview: { icon: LayoutDashboard, label: "Обзор", view: Overview },
@@ -306,7 +308,7 @@ function Layout() {
 							setMobile(false);
 						}}
 					>
-						<span className="tint cobalt">
+						<span className="tint">
 							<CircleUserRound size={20} />
 						</span>
 						<span>
@@ -501,7 +503,20 @@ function App() {
 				27G Freelance
 			</div>
 		);
-	if (!session.user) return <SignIn setup={session.setup} onLogin={set} />;
+	async function enter(next: SessionResult) {
+		if (
+			!document.startViewTransition ||
+			!window.matchMedia("(prefers-reduced-motion: no-preference)").matches
+		) {
+			set(next);
+			return;
+		}
+		const transition = document.startViewTransition(() =>
+			flushSync(() => set(next)),
+		);
+		await transition.updateCallbackDone;
+	}
+	if (!session.user) return <SignIn setup={session.setup} onLogin={enter} />;
 	return (
 		<Dashboard
 			key={`${session.user.id}-${session.currency}`}

@@ -35,7 +35,7 @@ type Point = { key: string; total_minor: number; paid_minor: number };
 function Metric(c: {
 	title: string;
 	icon: LucideIcon;
-	color: string;
+	color?: string;
 	amount: string | number;
 	minutes?: number;
 	hint: ReactNode;
@@ -45,7 +45,7 @@ function Metric(c: {
 	return (
 		<button type="button" className="panel metric" onClick={c.action}>
 			<span className="metric-label">
-				<span className={`tint ${c.color}`}>
+				<span className={c.color ? `tint ${c.color}` : "tint"}>
 					<c.icon size={18} strokeWidth={1.9} />
 				</span>
 				{c.title}
@@ -92,7 +92,6 @@ function Metrics({
 		{
 			title: "Начислено",
 			icon: ReceiptText,
-			color: "cobalt",
 			amount: money(t.total_minor),
 			hint:
 				change !== null ? (
@@ -118,7 +117,6 @@ function Metrics({
 		{
 			title: "Оплачено",
 			icon: Wallet,
-			color: "green",
 			amount: money(t.paid_minor),
 			hint: t.total_minor ? (
 				<>
@@ -132,7 +130,6 @@ function Metrics({
 		{
 			title: "К получению",
 			icon: Banknote,
-			color: "orange",
 			amount: money(t.outstanding_minor),
 			hint: t.overdue_count ? (
 				<>
@@ -149,7 +146,6 @@ function Metrics({
 		{
 			title: "Отработано",
 			icon: Clock3,
-			color: "slate",
 			amount: Math.floor(t.minutes / 60),
 			minutes: t.minutes % 60,
 			hint: (
@@ -161,11 +157,11 @@ function Metrics({
 		},
 	];
 	return (
-		<div className="metrics">
+		<section className="metrics" aria-label="Показатели за выбранный месяц">
 			{cards.map((c) => (
 				<Metric key={c.title} {...c} />
 			))}
-		</div>
+		</section>
 	);
 }
 function plural(n: number) {
@@ -187,7 +183,7 @@ function Receivables({ report }: { report: Report }) {
 		{
 			label: "Общий долг",
 			icon: WalletCards,
-			color: "cobalt",
+			color: "gold",
 			status: "outstanding",
 			amount: totals.outstanding_minor,
 			count: totals.open_count,
@@ -217,7 +213,7 @@ function Receivables({ report }: { report: Report }) {
 			<Metric
 				title="Долг по лицензиям"
 				icon={Repeat2}
-				color="green"
+				color="plum"
 				amount={money(licenses?.outstanding_minor ?? 0)}
 				hint={
 					<>
@@ -340,6 +336,8 @@ function Graph({ points }: { points: Point[] }) {
 				/>
 				<path
 					d={d}
+					className="trend-line"
+					pathLength={1}
 					stroke={color}
 					strokeWidth="2.5"
 					fill="none"
@@ -400,16 +398,22 @@ function Graph({ points }: { points: Point[] }) {
 						x2={x(hover)}
 						y1={12}
 						y2={196}
-						stroke="#a8b6c9"
+						stroke="var(--border)"
 						strokeDasharray="4 3"
 					/>
 				)}
 				{empty ? (
-					<line x1={axis} x2={width - 17} y1={196} y2={196} stroke="#a8b6c9" />
+					<line
+						x1={axis}
+						x2={width - 17}
+						y1={196}
+						y2={196}
+						stroke="var(--border)"
+					/>
 				) : (
 					<>
-						{line("total_minor", "var(--accent)")}
-						{line("paid_minor", "var(--teal)")}
+						{line("total_minor", "var(--coral)")}
+						{line("paid_minor", "var(--plum)")}
 					</>
 				)}
 				{points.map((p, i) => (
@@ -461,8 +465,8 @@ function Graph({ points }: { points: Point[] }) {
 	);
 }
 const categories: { name: string; key: Kind; color: string }[] = [
-	{ name: "Почасовые", key: "hourly", color: "var(--accent)" },
-	{ name: "Фиксированные", key: "fixed", color: "var(--teal)" },
+	{ name: "Почасовые", key: "hourly", color: "var(--coral)" },
+	{ name: "Фиксированные", key: "fixed", color: "var(--plum)" },
 	{ name: "Подписки", key: "monthly", color: "var(--amber)" },
 ];
 function Breakdown({ report }: { report: Report }) {
@@ -496,7 +500,7 @@ function Breakdown({ report }: { report: Report }) {
 								r={radius}
 								fill="none"
 								strokeWidth={18}
-								stroke="#e8edf4"
+								stroke="var(--line)"
 							/>
 						)}
 						{total > 0 &&
@@ -600,11 +604,11 @@ export function Overview() {
 					</div>
 					<div className="chart-key">
 						<span>
-							<i className="dot" style={{ background: "var(--accent)" }} />
+							<i className="dot" style={{ background: "var(--coral)" }} />
 							Начислено
 						</span>
 						<span>
-							<i className="dot" style={{ background: "var(--teal)" }} />
+							<i className="dot" style={{ background: "var(--plum)" }} />
 							Оплачено
 						</span>
 					</div>

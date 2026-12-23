@@ -58,6 +58,7 @@ async function test() {
 		const page = await browser.newPage({
 			viewport: { width: 1440, height: 1000 },
 			locale: "ru-RU",
+			reducedMotion: "no-preference",
 		});
 		const errors = [];
 		page.setDefaultTimeout(5000);
@@ -74,6 +75,7 @@ async function test() {
 		const shot = async (name) =>
 			page.screenshot({
 				path: path.join(os.tmpdir(), `worktask-${name}.png`),
+				animations: "disabled",
 			});
 		const button = (name) => page.getByRole("button", { name, exact: true });
 		const signUp = async (target, secret) => {
@@ -177,14 +179,26 @@ async function test() {
 		const reader = await browser.newPage({
 			locale: "ru-RU",
 			viewport: { width: 390, height: 844 },
+			reducedMotion: "reduce",
 		});
 		reader.setDefaultTimeout(5000);
 		reader.on("pageerror", (e) => errors.push(e.message));
 		await reader.goto(url);
+		const sunrise = (target) =>
+			target
+				.locator(".landscape")
+				.evaluate((el) => getComputedStyle(el, "::before").animationName);
+		assert.equal(await sunrise(reader), "none");
 		await reader.getByText("Ввести код активации").click();
 		await reader.locator("[name=code]").fill(activation);
 		await signUp(reader, randomBytes(18).toString("hex"));
 		await reader.getByText("Нет работ за выбранный период").waitFor();
+		assert.equal(
+			await reader
+				.locator("main header")
+				.evaluate((el) => getComputedStyle(el).animationName),
+			"none",
+		);
 		await reader.getByRole("button", { name: "Меню" }).click();
 		await reader.getByRole("button", { name: "Компании" }).waitFor();
 		for (const name of [
@@ -202,10 +216,18 @@ async function test() {
 		await button("Моя учётная запись").click();
 		await button("Выйти").click();
 		await button("Войти").waitFor();
+		assert.notEqual(await sunrise(page), "none");
 		await shot("login");
+		await mobile("login-mobile");
 		await page.locator("[name=login]").fill("gadmin");
 		await page.locator("#current_password").fill(password);
 		await button("Войти").click();
+		assert.notEqual(
+			await page
+				.locator(".metrics")
+				.evaluate((el) => getComputedStyle(el).animationName),
+			"none",
+		);
 		await button("Обзор").click();
 		await button("Добавить работу").first().click();
 		await shot("form");

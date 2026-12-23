@@ -5,7 +5,9 @@ import {
 	Eye,
 	EyeOff,
 	FileKey2,
+	Globe,
 	KeyRound,
+	LockKeyhole,
 	LogOut,
 	Plus,
 	Search,
@@ -49,6 +51,9 @@ export function Password({
 		<div className="field">
 			<label htmlFor={name}>{label}</label>
 			<div className="input-wrap">
+				{current && (
+					<LockKeyhole className="input-icon" size={18} aria-hidden />
+				)}
 				<input
 					id={name}
 					type={show ? "text" : "password"}
@@ -104,7 +109,7 @@ export function SignIn({
 	onLogin,
 }: {
 	setup: boolean;
-	onLogin: (s: SessionResult) => void;
+	onLogin: (s: SessionResult) => Promise<void>;
 }) {
 	const [activate, set] = useState(false);
 	const [challenge, requireCode] = useState(false);
@@ -125,7 +130,7 @@ export function SignIn({
 							}
 						: { password: newPassword(data) };
 			try {
-				onLogin(
+				await onLogin(
 					await start(
 						action,
 						{ ...body, otp: data.get("otp") },
@@ -140,8 +145,11 @@ export function SignIn({
 	}
 	return (
 		<section className="access-page">
-			<div className="access-shell">
-				<div className="access-cover">
+			<div className="access-cover" aria-hidden="true">
+				<div className="landscape" />
+			</div>
+			<div className="access-body">
+				<div className="access-content">
 					<div className="wordmark">
 						<img
 							alt=""
@@ -149,19 +157,11 @@ export function SignIn({
 							width={52}
 							height={52}
 						/>
-						<strong>27G Freelance</strong>
+						<div>
+							<strong>27G Freelance</strong>
+							<span>Учёт работ и оплат</span>
+						</div>
 					</div>
-					<div className="cover-title">
-						Учёт работ
-						<br />и оплат
-					</div>
-					<div className="cover-city" aria-hidden="true" />
-					<div className="server-label">
-						<i />
-						{window.location.host}
-					</div>
-				</div>
-				<div className="access-body">
 					<form className="signin" onSubmit={submit} key={action}>
 						<h1>
 							{action === "setup"
@@ -236,17 +236,23 @@ export function SignIn({
 						) : (
 							<>
 								<p>Введите данные своей учётной записи.</p>
-								<label>
-									Логин
-									<input
-										name="login"
-										onChange={() => requireCode(false)}
-										required
-										maxLength={40}
-										autoComplete="username"
-										placeholder="Введите логин"
-									/>
-								</label>
+								<div className="field">
+									<label htmlFor="login">Логин</label>
+									<div className="input-wrap">
+										<UserRound className="input-icon" size={18} aria-hidden />
+										<input
+											id="login"
+											name="login"
+											autoCapitalize="off"
+											spellCheck={false}
+											onChange={() => requireCode(false)}
+											required
+											maxLength={40}
+											autoComplete="username"
+											placeholder="Введите логин"
+										/>
+									</div>
+								</div>
 								<Password current label="Пароль" />
 							</>
 						)}
@@ -273,9 +279,14 @@ export function SignIn({
 								set(!activate);
 							}}
 						>
+							{!activate && <KeyRound size={16} aria-hidden />}
 							{activate ? "Вернуться ко входу" : "Ввести код активации"}
 						</button>
 					)}
+				</div>
+				<div className="server-label">
+					<Globe size={14} aria-hidden />
+					{window.location.host}
 				</div>
 			</div>
 		</section>

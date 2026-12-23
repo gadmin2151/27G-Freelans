@@ -62,7 +62,7 @@ button.license-stat:is(:hover, [aria-pressed="true"]) {
 	overflow-wrap: anywhere;
 }
 .license-group th {
-	background: #fbfcfe;
+	background: #fcfaf8;
 	white-space: normal;
 	padding-block: 8px;
 	font-size: 13px;

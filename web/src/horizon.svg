@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 530 172" fill="none">
+  <title>Горы в сумерках</title>
+  <defs>
+    <radialGradient id="glow" cx=".83" cy=".64" r=".81">
+      <stop stop-color="#ffa94d"/>
+      <stop offset=".27" stop-color="#ec6451"/>
+      <stop offset=".52" stop-color="#933b55"/>
+      <stop offset="1" stop-color="#372044"/>
+    </radialGradient>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#26213f"/>
+      <stop offset="1" stop-color="#26213f" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="shade">
+      <stop stop-color="#26213f"/>
+      <stop offset=".4" stop-color="#26213f" stop-opacity=".93"/>
+      <stop offset=".65" stop-color="#26213f" stop-opacity=".72"/>
+      <stop offset=".86" stop-color="#26213f" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#glow)" d="M0 0H530V172H0Z"/>
+  <path fill="url(#sky)" d="M0 0H530V54H0Z"/>
+  <circle cx="446" cy="90" r="38" fill="#ffebaa"/>
+  <path fill="#ffcb83" opacity=".55" d="M332 79 381 74 428 76 398 79ZM474 61 511 56 530 56V62Z"/>
+  <path fill="#ce4444" d="M265 100 385 69 406 91 424 83 441 97 458 87 494 119H265Z"/>
+  <path fill="#962f4f" d="M296 117 370 59 392 88 405 92 436 110 477 72 486 78 518 40 530 53V146H296Z"/>
+  <path fill="#fa7949" d="M370 59 392 88 405 92 436 110 390 96 385 86 379 82 383 95ZM518 40 486 78 477 72 436 110 476 89 470 101 498 78 494 89Z"/>
+  <path fill="#5c2045" d="M155 130 286 84 356 114 381 108 418 124 481 103 530 72V172H155Z"/>
+  <path fill="#3e1c40" d="M0 150 99 106 206 141 289 117 322 124 372 96 399 122 457 135 530 96V172H0Z"/>
+  <path fill="#241b38" d="M0 120 74 114 169 137 268 147 305 135 379 149 464 127 494 116 530 94V172H0Z"/>
+  <path fill="#19172d" d="M0 153 121 161 232 144 302 157 421 165 505 139 530 141V172H0Z"/>
+  <path fill="#632342" d="M408 54q6 -1 9 3 2 -6 9 -6 -6 2 -9 9 -3 -5 -9 -6ZM388 42q4 -1 6 2 2 -4 7 -4 -5 2 -7 6 -2 -3 -6 -4Z"/>
+  <path fill="url(#shade)" d="M0 0H530V172H0Z"/>
+</svg>

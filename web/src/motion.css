@@ -1,0 +1,118 @@
+/* Keep the final layout as the default, including for reduced motion and print. */
+@media screen and (prefers-reduced-motion: no-preference) {
+	:root {
+		--arrival: cubic-bezier(0.2, 0.72, 0.24, 1);
+	}
+	.landscape::before {
+		animation: sunrise 1.35s var(--arrival) backwards;
+	}
+	.landscape::after {
+		transform-origin: 50% 56%;
+		animation: approach 1.5s var(--arrival) backwards;
+	}
+	.wordmark,
+	.signin,
+	.access-content > .link,
+	.server-label {
+		animation: appear 520ms var(--arrival) backwards;
+	}
+	.signin {
+		animation-delay: 90ms;
+	}
+	.access-content > .link,
+	.server-label {
+		animation-delay: 170ms;
+	}
+	/* The new page opens from the sun on the sign-in screen. */
+	::view-transition-old(root) {
+		animation: none;
+		mix-blend-mode: normal;
+	}
+	::view-transition-new(root) {
+		animation: open-pass 510ms var(--arrival) both;
+		mix-blend-mode: normal;
+	}
+	@media (max-width: 760px) {
+		::view-transition-new(root) {
+			--origin: 50% 10%;
+		}
+	}
+	aside .brand,
+	aside nav,
+	aside .profile,
+	main > header,
+	.metrics,
+	.receivables,
+	.charts,
+	.latest {
+		animation: appear 460ms var(--arrival) backwards;
+	}
+	aside nav,
+	.metrics {
+		animation-delay: 60ms;
+	}
+	aside .profile,
+	.receivables {
+		animation-delay: 115ms;
+	}
+	.charts,
+	.latest {
+		animation-delay: 170ms;
+	}
+	.trend-line {
+		stroke-dasharray: 1;
+		animation: trace 800ms 210ms var(--arrival) backwards;
+	}
+	.plot circle,
+	.ring svg {
+		animation: emerge 550ms 320ms var(--arrival) backwards;
+	}
+	.signin .primary svg {
+		transition: transform 180ms ease;
+	}
+	.signin .primary:hover svg {
+		transform: translateX(4px);
+	}
+	@keyframes sunrise {
+		from {
+			transform: translateY(75%);
+		}
+	}
+	@keyframes approach {
+		from {
+			transform: scale(1.06);
+		}
+	}
+	@keyframes appear {
+		from {
+			opacity: 0;
+			transform: translateY(13px);
+		}
+	}
+	@keyframes open-pass {
+		from {
+			clip-path: circle(0 at var(--origin, 26% 36%));
+		}
+		to {
+			clip-path: circle(115vmax at var(--origin, 26% 36%));
+		}
+	}
+	@keyframes trace {
+		from {
+			stroke-dashoffset: 1;
+		}
+	}
+	@keyframes emerge {
+		from {
+			opacity: 0;
+		}
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	button {
+		transition: none;
+	}
+	.spin {
+		animation: none;
+	}
+}

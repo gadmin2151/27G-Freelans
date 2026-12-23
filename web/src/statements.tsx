@@ -14,6 +14,8 @@ import {
 	useQuery,
 	useStore,
 } from "./core";
+import { type Language, languageNames, language as uiLanguage } from "./i18n";
+import { t } from "./reportMessages";
 import { CompanySelect } from "./worklist";
 import "./statements.css";
 
@@ -22,7 +24,7 @@ const statuses = {
 	sent: "Отправлен",
 	confirmed: "Подтверждён",
 	disputed: "Требует уточнения",
-};
+} as const;
 
 interface Statement {
 	currency: string;
@@ -60,7 +62,7 @@ interface Preview {
 	}[];
 }
 
-async function download(id: number, language: string) {
+async function download(id: number, language: Language) {
 	const { filename, pdf_base64 } = await api<{
 		filename: string;
 		pdf_base64: string;
@@ -87,7 +89,7 @@ function Movements({ preview }: { preview: Preview }) {
 				<div className="report-metrics">
 					{totals.map(([title, value]) => (
 						<div key={title}>
-							{title}
+							{t(title)}
 							<strong>
 								{money(value)} {preview.currency}
 							</strong>
@@ -96,8 +98,9 @@ function Movements({ preview }: { preview: Preview }) {
 				</div>
 				{preview.incomplete_history && (
 					<p className="error">
-						Некоторые отменённые платежи не удалось восстановить по датам.
-						Проверьте остатки.
+						{t(
+							"Некоторые отменённые платежи не удалось восстановить по датам. Проверьте остатки.",
+						)}
 					</p>
 				)}
 			</div>
@@ -106,11 +109,11 @@ function Movements({ preview }: { preview: Preview }) {
 					<table>
 						<thead>
 							<tr>
-								<th>Дата</th>
-								<th>Клиент</th>
-								<th>Операция</th>
-								<th>Начислено</th>
-								<th>Поступило</th>
+								<th>{t("Дата")}</th>
+								<th>{t("Клиент")}</th>
+								<th>{t("Операция")}</th>
+								<th>{t("Начислено")}</th>
+								<th>{t("Поступило")}</th>
 							</tr>
 						</thead>
 						<tbody>
@@ -124,17 +127,19 @@ function Movements({ preview }: { preview: Preview }) {
 										{line.title}
 										<small>
 											{line.billed_minor < 0
-												? "Отмена чека"
+												? t("Отмена чека")
 												: line.received_minor < 0
-													? "Отмена оплаты"
+													? t("Отмена оплаты")
 													: line.payment_id
-														? "Оплата"
+														? t("Оплата")
 														: kindNames[line.kind]}{" "}
-											· Чек №{line.work_id}
+											· {t("Чек №{id}", { id: line.work_id })}
 										</small>
 									</td>
-									<td>{line.billed_minor ? money(line.billed_minor) : "—"}</td>
-									<td>
+									<td data-label={t("Начислено")}>
+										{line.billed_minor ? money(line.billed_minor) : "—"}
+									</td>
+									<td data-label={t("Поступило")}>
 										{line.received_minor ? money(line.received_minor) : "—"}
 									</td>
 								</tr>
@@ -143,22 +148,27 @@ function Movements({ preview }: { preview: Preview }) {
 						<tfoot>
 							<tr>
 								<td colSpan={3}>
-									Всего, {preview.currency} · Операций {preview.entries.length}
+									{t("Всего, {currency}", { currency: preview.currency })} ·{" "}
+									{t("Операций {count}", { count: preview.entries.length })}
 								</td>
-								<td>{money(preview.billed_minor)}</td>
-								<td>{money(preview.received_minor)}</td>
+								<td data-label={t("Начислено")}>
+									{money(preview.billed_minor)}
+								</td>
+								<td data-label={t("Поступило")}>
+									{money(preview.received_minor)}
+								</td>
 							</tr>
 						</tfoot>
 					</table>
 				</div>
 			) : (
-				<p className="pad hint">За указанный период операций нет.</p>
+				<p className="pad hint">{t("За указанный период операций нет.")}</p>
 			)}
 		</>
 	);
 }
 
-function Archive({ payer, language }: { payer?: number; language: string }) {
+function Archive({ payer, language }: { payer?: number; language: Language }) {
 	const { can, refresh } = useStore();
 	const [offset, setOffset] = useState(0);
 	const list = useQuery<List<Statement>>("list_statements", {
@@ -173,10 +183,11 @@ function Archive({ payer, language }: { payer?: number; language: string }) {
 	return (
 		<section className="panel statements">
 			<div className="pad">
-				<h2>Сохранённые акты</h2>
+				<h2>{t("Сохранённые акты")}</h2>
 				<p className="hint">
-					Статус меняется вручную. Отметка об отправке не отправляет письмо и не
-					влияет на долг.
+					{t(
+						"Статус меняется вручную. Отметка об отправке не отправляет письмо и не влияет на долг.",
+					)}
 				</p>
 				{error && <p className="error">{error}</p>}
 			</div>
@@ -184,19 +195,22 @@ function Archive({ payer, language }: { payer?: number; language: string }) {
 				<table className="statement-archive">
 					<thead>
 						<tr>
-							<th>Акт</th>
-							<th>Плательщик</th>
-							<th>Период</th>
-							<th>На конец</th>
-							<th>Статус</th>
-							{editable && <th>Файл</th>}
+							<th>{t("Акт")}</th>
+							<th>{t("Плательщик")}</th>
+							<th>{t("Период")}</th>
+							<th>{t("На конец")}</th>
+							<th>{t("Статус")}</th>
+							{editable && <th>{t("Файл")}</th>}
 						</tr>
 					</thead>
 					<tbody>
 						{list.result.items.map((item) => (
 							<tr key={item.id}>
 								<td>
-									№{item.id} · Версия {item.revision}
+									{t("№{id} · Версия {revision}", {
+										id: item.id,
+										revision: item.revision,
+									})}
 									<small>{fullDate(item.issued_date)}</small>
 								</td>
 								<td>{item.payer}</td>
@@ -209,7 +223,7 @@ function Archive({ payer, language }: { payer?: number; language: string }) {
 								<td>
 									{editable ? (
 										<select
-											aria-label={`Статус акта №${item.id}`}
+											aria-label={t("Статус акта №{id}", { id: item.id })}
 											disabled={busy}
 											value={item.status}
 											onChange={(e) => {
@@ -220,7 +234,7 @@ function Archive({ payer, language }: { payer?: number; language: string }) {
 														version: item.version,
 														status,
 													});
-													refresh("Статус обновлён");
+													refresh(t("Статус обновлён"));
 												});
 											}}
 										>
@@ -233,15 +247,19 @@ function Archive({ payer, language }: { payer?: number; language: string }) {
 														(item.status === "prepared" && status !== "sent")
 													}
 												>
-													{label}
+													{t(label)}
 												</option>
 											))}
 										</select>
 									) : (
-										statuses[item.status]
+										t(statuses[item.status])
 									)}
 									{item.sent_date && (
-										<small>Отправлен {fullDate(item.sent_date)}</small>
+										<small>
+											{t("Отправлен {date}", {
+												date: fullDate(item.sent_date),
+											})}
+										</small>
 									)}
 								</td>
 								{editable && (
@@ -263,7 +281,7 @@ function Archive({ payer, language }: { payer?: number; language: string }) {
 					<tfoot>
 						<tr>
 							<td colSpan={editable ? 6 : 5}>
-								Всего актов · {list.result.total}
+								{t("Всего актов")} · {list.result.total}
 							</td>
 						</tr>
 					</tfoot>
@@ -298,7 +316,7 @@ export function Statements({
 			.toISOString()
 			.slice(0, 10);
 	});
-	const [language, setLanguage] = useState("ru");
+	const [language, setLanguage] = useState<Language>(uiLanguage);
 	const datesValid = !!from && !!to && from <= to && to <= session.today;
 	const period = { payer_id: payer, from_date: from, to_date: to };
 	const { result, error: loadError } = useQuery<Preview>(
@@ -314,9 +332,9 @@ export function Statements({
 			<section className="panel statements">
 				<div className="tools">
 					<button type="button" className="secondary" onClick={close}>
-						<ArrowLeft size={16} /> Отчёты
+						<ArrowLeft size={16} /> {t("Отчёты")}
 					</button>
-					<h2>Акт сверки</h2>
+					<h2>{t("Акт сверки")}</h2>
 					<button
 						type="button"
 						className="link"
@@ -324,22 +342,22 @@ export function Statements({
 						disabled={busy}
 					>
 						<RefreshCw size={15} />
-						Обновить
+						{t("Обновить")}
 					</button>
 				</div>
 				<div className="statement-period">
 					<div className="field">
-						Плательщик
+						{t("Плательщик")}
 						<CompanySelect
 							value={payer}
 							set={setPayer}
-							placeholder="Выберите плательщика"
+							placeholder={t("Выберите плательщика")}
 							archived
 							disabled={busy}
 						/>
 					</div>
 					<label className="field">
-						С даты
+						{t("С даты")}
 						<input
 							type="date"
 							min="2000-01-01"
@@ -350,7 +368,7 @@ export function Statements({
 						/>
 					</label>
 					<label className="field">
-						По дату
+						{t("По дату")}
 						<input
 							type="date"
 							min={from}
@@ -362,24 +380,29 @@ export function Statements({
 					</label>
 					{editable && (
 						<label className="field">
-							Язык PDF
+							{t("Язык PDF")}
 							<select
 								value={language}
 								disabled={busy}
-								onChange={(e) => setLanguage(e.target.value)}
+								onChange={(e) => setLanguage(e.target.value as Language)}
 							>
-								<option value="ru">Русский</option>
-								<option value="ro">Română</option>
+								{Object.entries(languageNames).map(([code, name]) => (
+									<option key={code} value={code} lang={code}>
+										{name}
+									</option>
+								))}
 							</select>
 						</label>
 					)}
 				</div>
 				{!datesValid ? (
 					<p className="pad error">
-						Укажите период по сегодняшний день включительно или раньше.
+						{t("Укажите период по сегодняшний день включительно или раньше.")}
 					</p>
 				) : !payer ? (
-					<Empty>Выберите компанию, которая оплачивает ваши услуги</Empty>
+					<Empty>
+						{t("Выберите компанию, которая оплачивает ваши услуги")}
+					</Empty>
 				) : !result ? (
 					<Loading error={loadError} />
 				) : (
@@ -397,16 +420,21 @@ export function Statements({
 												...period,
 												fingerprint: result.fingerprint,
 											});
-											refresh(`Акт №${saved.id} · Версия ${saved.revision}`);
+											refresh(
+												t("Акт №{id} · Версия {revision}", {
+													id: saved.id,
+													revision: saved.revision,
+												}),
+											);
 											await download(saved.id, language);
 										})
 									}
 								>
 									<Download size={16} />
-									{busy ? "Подготовка…" : "Сохранить и скачать PDF"}
+									{t(busy ? "Подготовка…" : "Сохранить и скачать PDF")}
 								</button>
 								<p className="hint">
-									При изменении расчётов сохранится новая версия акта.
+									{t("При изменении расчётов сохранится новая версия акта.")}
 								</p>
 								{error && <p className="error">{error}</p>}
 							</div>

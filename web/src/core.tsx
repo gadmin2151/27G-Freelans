@@ -15,6 +15,10 @@ import {
 	useState,
 } from "react";
 
+import { t } from "./baseMessages";
+import { applyLanguage, type LanguagePreference, locale } from "./i18n";
+import { errorText } from "./serverErrors";
+
 export type Page =
 	| "overview"
 	| "works"
@@ -27,19 +31,22 @@ export type Page =
 	| "connect";
 export type Kind = "hourly" | "fixed" | "monthly";
 export type Stage = "planned" | "active" | "done" | "void";
-export const rights = {
-	"companies.read": "Просмотр компаний и остатков",
-	"companies.write": "Изменение компаний",
-	"works.read": "Просмотр работ и сумм",
-	"works.write": "Изменение работ и чеков",
-	"subscriptions.read": "Просмотр подписок",
-	"subscriptions.write": "Управление подписками",
-	"payments.read": "История оплат",
-	"payments.write": "Внесение оплат",
-	"payments.reverse": "Отмена оплат",
-	"reports.read": "Обзор и отчёты",
-	"reports.export": "Выгрузка CSV и акты сверки",
-};
+function permissionNames() {
+	return {
+		"companies.read": t("Просмотр компаний и остатков"),
+		"companies.write": t("Изменение компаний"),
+		"works.read": t("Просмотр работ и сумм"),
+		"works.write": t("Изменение работ и чеков"),
+		"subscriptions.read": t("Просмотр подписок"),
+		"subscriptions.write": t("Управление подписками"),
+		"payments.read": t("История оплат"),
+		"payments.write": t("Внесение оплат"),
+		"payments.reverse": t("Отмена оплат"),
+		"reports.read": t("Обзор и отчёты"),
+		"reports.export": t("Выгрузка CSV и акты сверки"),
+	};
+}
+export let rights = permissionNames();
 export type Right = keyof typeof rights;
 export interface User {
 	id: number;
@@ -59,6 +66,7 @@ export interface Session {
 	setup: boolean;
 	today: string;
 	currency: string;
+	language: LanguagePreference;
 }
 export interface Company {
 	id: number;
@@ -211,87 +219,89 @@ interface Store {
 export const Workspace = createContext<Store | null>(null);
 export function useStore() {
 	const store = useContext(Workspace);
-	if (!store) throw new Error("Нет активной сессии");
+	if (!store) throw new Error(t("Нет активной сессии"));
 	return store;
 }
-export const kindNames: Record<Kind, string> = {
-	hourly: "Почасовая",
-	fixed: "Фиксированная",
-	monthly: "Подписка",
-};
-export const stages: Record<Stage, string> = {
-	planned: "Запланировано",
-	active: "В работе",
-	done: "Выполнено",
-	void: "Отменено",
-};
-export const monthNames = [
-	"Январь",
-	"Февраль",
-	"Март",
-	"Апрель",
-	"Май",
-	"Июнь",
-	"Июль",
-	"Август",
-	"Сентябрь",
-	"Октябрь",
-	"Ноябрь",
-	"Декабрь",
-];
-export const shortMonths = [
-	"Янв",
-	"Фев",
-	"Мар",
-	"Апр",
-	"Май",
-	"Июн",
-	"Июл",
-	"Авг",
-	"Сен",
-	"Окт",
-	"Ноя",
-	"Дек",
-];
+function kinds(): Record<Kind, string> {
+	return {
+		hourly: t("Почасовая"),
+		fixed: t("Фиксированная"),
+		monthly: t("Подписка"),
+	};
+}
+function stageNames(): Record<Stage, string> {
+	return {
+		planned: t("Запланировано"),
+		active: t("В работе"),
+		done: t("Выполнено"),
+		void: t("Отменено"),
+	};
+}
+function formats() {
+	function months(width: "short" | "long") {
+		const format = new Intl.DateTimeFormat(locale, { month: width });
+		return Array.from({ length: 12 }, (_, index) => {
+			const name = format.format(new Date(2024, index, 1)).replace(/\.$/, "");
+			return name[0].toLocaleUpperCase(locale) + name.slice(1);
+		});
+	}
+	return {
+		monthNames: months("long"),
+		shortMonths: months("short"),
+		day: new Intl.DateTimeFormat(locale, {
+			day: "2-digit",
+			month: "short",
+			timeZone: "UTC",
+		}),
+		full: new Intl.DateTimeFormat(locale, {
+			day: "2-digit",
+			month: "2-digit",
+			year: "numeric",
+			timeZone: "UTC",
+		}),
+		whole: new Intl.NumberFormat(locale, { useGrouping: true }),
+		fractional: new Intl.NumberFormat(locale, {
+			minimumFractionDigits: 2,
+			maximumFractionDigits: 2,
+			useGrouping: true,
+		}),
+	};
+}
+export let kindNames = kinds();
+export let stages = stageNames();
+let format = formats();
+export let shortMonths = format.shortMonths;
+export function configureLanguage(preference: LanguagePreference) {
+	const previous = locale;
+	applyLanguage(preference);
+	if (locale === previous) return;
+	rights = permissionNames();
+	kindNames = kinds();
+	stages = stageNames();
+	format = formats();
+	shortMonths = format.shortMonths;
+}
 export const monthNumber = (s: string) => Number(s.slice(5, 7)) - 1;
 export const monthLabel = (s: string) =>
-	`${monthNames[monthNumber(s)]} ${s.slice(0, 4)}`;
+	`${format.monthNames[monthNumber(s)]} ${s.slice(0, 4)}`;
 export const move = (s: string, n: number) =>
 	new Date(Date.UTC(Number(s.slice(0, 4)), monthNumber(s) + n, 1))
 		.toISOString()
 		.slice(0, 7);
 export const dateLabel = (s: string) =>
-	s.slice(8, 10) +
-	" " +
-	[
-		"янв",
-		"фев",
-		"мар",
-		"апр",
-		"мая",
-		"июн",
-		"июл",
-		"авг",
-		"сен",
-		"окт",
-		"ноя",
-		"дек",
-	][monthNumber(s)];
-export const fullDate = (s: string) => s.split("-").reverse().join(".");
-const whole = new Intl.NumberFormat("ru-RU", { useGrouping: true });
-const fractional = new Intl.NumberFormat("ru-RU", {
-	minimumFractionDigits: 2,
-	maximumFractionDigits: 2,
-	useGrouping: true,
-});
+	format.day.format(new Date(s)).replace(/\.$/, "");
+export const fullDate = (s: string) => format.full.format(new Date(s));
 export const money = (n: number) =>
-	(n % 100 ? fractional : whole).format(n / 100);
+	(n % 100 ? format.fractional : format.whole).format(n / 100);
 export const duration = (n: number) =>
-	[n >= 60 ? `${Math.floor(n / 60)} ч` : "", n % 60 ? `${n % 60} мин` : ""]
+	[
+		n >= 60 ? `${Math.floor(n / 60)} ${t("ч")}` : "",
+		n % 60 ? `${n % 60} ${t("мин")}` : "",
+	]
 		.filter(Boolean)
-		.join(" ") || "0 ч";
+		.join(" ") || `0 ${t("ч")}`;
 export const textError = (e: unknown) =>
-	e instanceof Error ? e.message : "Не удалось выполнить запрос";
+	e instanceof Error ? e.message : t("Не удалось выполнить запрос");
 export const range = (month: string) => ({
 	from_month: month,
 	to_month: month,
@@ -308,24 +318,36 @@ async function post<T>(
 	signal?: AbortSignal,
 ): Promise<T> {
 	const abort = AbortSignal.timeout(20000);
-	const res = await fetch(path, {
-		method: "POST",
-		headers: { "Content-Type": "application/json", ...headers },
-		body: JSON.stringify(body),
-		signal: signal ? AbortSignal.any([signal, abort]) : abort,
-	});
+	let res: Response;
+	try {
+		res = await fetch(path, {
+			method: "POST",
+			headers: { "Content-Type": "application/json", ...headers },
+			body: JSON.stringify(body),
+			signal: signal ? AbortSignal.any([signal, abort]) : abort,
+		});
+	} catch (e) {
+		if (signal?.aborted) throw e;
+		throw new Error(
+			abort.aborted
+				? t("Время ожидания истекло. Повторите запрос.")
+				: t("Нет связи с сервером. Проверьте подключение."),
+		);
+	}
 	if (!res.ok) {
-		const error = await res.json().catch(() => null);
-		if (res.status === 428) throw new FactorRequired(error?.detail);
+		const detail: unknown = (await res.json().catch(() => null))?.detail;
+		if (res.status === 428)
+			throw new FactorRequired(errorText(detail, res.status));
 		if (
 			(res.status === 401 &&
 				(path.startsWith("/api/") || path === "/session/logout")) ||
 			(res.status === 409 &&
-				(error?.detail?.startsWith("Сменился") ||
-					error?.detail?.startsWith("Сменилась валюта")))
+				typeof detail === "string" &&
+				(detail.startsWith("Сменился") ||
+					detail.startsWith("Сменилась валюта")))
 		)
 			window.dispatchEvent(new Event("session-expired"));
-		throw new Error(error?.detail || `Ошибка сервера (${res.status})`);
+		throw new Error(errorText(detail, res.status));
 	}
 	return res.json();
 }
@@ -351,6 +373,7 @@ export async function start(
 	const info = await post<SessionResult>(`/session/${action}`, body, headers);
 	if (action === "change" && info.currency !== accountCurrency)
 		window.dispatchEvent(new Event("session-expired"));
+	configureLanguage(info.language);
 	accountCurrency = info.currency;
 	userId = info.user?.id;
 	return info;
@@ -362,7 +385,7 @@ export function api<T>(
 	base: "/api/v1/" | "/session/" = "/api/v1/",
 ) {
 	if (!userId || !accountCurrency)
-		throw new Error("Сначала войдите в рабочую область");
+		throw new Error(t("Сначала войдите в рабочую область"));
 	return post<T>(
 		base + method,
 		data,
@@ -457,13 +480,13 @@ export function Loading({ error }: { error?: string }) {
 			<CircleAlert />
 			{error}
 			<button type="button" className="link" onClick={() => refresh()}>
-				Повторить
+				{t("Повторить")}
 			</button>
 		</div>
 	) : (
 		<div className="empty">
 			<LoaderCircle className="spin" />
-			Загрузка…
+			{t("Загрузка…")}
 		</div>
 	);
 }
@@ -484,12 +507,12 @@ export function Pager({
 }) {
 	return data.total > data.limit ? (
 		<div className="pager">
-			{data.offset + 1}–{Math.min(data.offset + data.limit, data.total)} из{" "}
-			{data.total}
+			{data.offset + 1}–{Math.min(data.offset + data.limit, data.total)}{" "}
+			{t("из")} {data.total}
 			<button
 				type="button"
 				className="icon"
-				aria-label="Назад"
+				aria-label={t("Назад")}
 				disabled={!data.offset}
 				onClick={() => onPage(Math.max(0, data.offset - data.limit))}
 			>
@@ -498,7 +521,7 @@ export function Pager({
 			<button
 				type="button"
 				className="icon"
-				aria-label="Далее"
+				aria-label={t("Далее")}
 				disabled={data.offset + data.limit >= data.total}
 				onClick={() => onPage(data.offset + data.limit)}
 			>
@@ -537,7 +560,7 @@ export function Dialog({
 					className="icon"
 					type="button"
 					onClick={close}
-					aria-label="Закрыть"
+					aria-label={t("Закрыть")}
 				>
 					<X />
 				</button>

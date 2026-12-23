@@ -140,7 +140,7 @@ button.license-stat:is(:hover, [aria-pressed="true"]) {
 		grid-row: 2;
 	}
 	.license-payer::before {
-		content: "Плательщик · ";
+		content: attr(data-label) " · ";
 		color: var(--muted);
 	}
 	.license-bill {
@@ -148,7 +148,7 @@ button.license-stat:is(:hover, [aria-pressed="true"]) {
 		text-align: right;
 	}
 	.license-bill::before {
-		content: "Далее · ";
+		content: attr(data-label) " · ";
 	}
 	.licenses > tbody > tr > td:last-child {
 		grid-column: 1 / -1;

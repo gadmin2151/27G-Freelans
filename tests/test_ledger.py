@@ -1,3 +1,5 @@
+import hashlib
+import json
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from pathlib import Path
@@ -6,7 +8,7 @@ import pytest
 from pydantic import ValidationError
 
 from app.auth import Principal, account
-from app.db import SCHEMA, Problem, connection, initialize, tick
+from app.db import SCHEMA, SCHEMA_VERSION, Problem, connection, initialize, tick
 from app.service import Result, execute, operations
 
 TODAY = date(2026, 12, 22)
@@ -240,7 +242,7 @@ def test_upgrade_v2_billing_preserves_payment_history_and_voids(tmp_path: Path) 
     initialize(path)
     initialize(path)
     with connection(path) as db:
-        assert db.execute("PRAGMA user_version").fetchone()[0] == 10
+        assert db.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
         assert not db.execute("PRAGMA foreign_key_check").fetchall()
         schedules = db.execute(
             "SELECT next_date,due_days FROM subscriptions ORDER BY id"
@@ -621,3 +623,62 @@ def test_settings_relabel_only(ledger: Path) -> None:
     assert "Начислено EUR" in run(ledger, "export_csv")["csv"]
     for method in ("compare_work", "license_overview", "get_settings"):
         assert run(ledger, method)["currency"] == "EUR"
+
+
+def test_language_upgrade_keeps_existing_currency_and_version(tmp_path: Path) -> None:
+    file = tmp_path / "legacy.sqlite3"
+    with connection(file) as db:
+        db.executescript(SCHEMA.read_text())
+        for number in range(2, 11):
+            db.executescript(SCHEMA.with_name(f"migration_{number}.sql").read_text())
+        db.execute("UPDATE settings SET currency='EUR',version=6 WHERE id=1")
+        payload = '{"request_id":"legacy-id","version":5,"currency":"EUR","confirm_relabel":true}'
+        fingerprint = hashlib.sha256(("save_settings" + payload).encode()).hexdigest()
+        db.execute(
+            "INSERT INTO requests VALUES (?,?,?)",
+            (
+                "legacy-id",
+                fingerprint,
+                json.dumps(
+                    {"version": 6, "currency": "EUR", "currencies": ["MDL", "EUR"]}
+                ),
+            ),
+        )
+    initialize(file)
+    initialize(file)
+    replay = run(file, "save_settings", **json.loads(payload))
+    assert replay["language"] == "auto" and replay["version"] == 6
+    settings = run(file, "get_settings")
+    assert settings["language"] == "auto"
+    assert settings["languages"] == ["auto", "ru", "ro", "en"]
+    assert (settings["currency"], settings["version"]) == ("EUR", 6)
+
+
+def test_global_language_independent_of_currency(ledger: Path) -> None:
+    for fields in ({}, {"language": "fr"}, {"language": "ro-MD"}, {"language": None}):
+        with pytest.raises(ValidationError):
+            run(ledger, "save_settings", version=1, **fields)
+    command = {"version": 1, "language": "ro", "request_id": "language-1"}
+    initial = run(ledger, "save_settings", **command)
+    assert initial["currency"] == "MDL" and initial["language"] == "ro"
+    assert run(ledger, "save_settings", **command) == initial
+    with pytest.raises(Problem, match="Настройки изменены"):
+        run(ledger, "save_settings", language="en", version=1)
+    with pytest.raises(Problem, match="Подтвердите"):
+        run(ledger, "save_settings", currency="EUR", language="en", version=2)
+    assert run(ledger, "get_settings") == initial
+    currency = run(
+        ledger, "save_settings", currency="EUR", version=2, confirm_relabel=True
+    )
+    assert currency["language"] == "ro"
+    change = run(ledger, "save_settings", language="auto", version=3)
+    assert (change["language"], change["currency"]) == ("auto", "EUR")
+    both = run(
+        ledger,
+        "save_settings",
+        language="en",
+        currency="USD",
+        confirm_relabel=True,
+        version=4,
+    )
+    assert (both["language"], both["currency"]) == ("en", "USD")

@@ -22,8 +22,10 @@ import {
 	useStore,
 	type Work,
 } from "./core";
+import { locale } from "./i18n";
 import { PaymentDate, payable } from "./settlement";
 import { CompanySelect, Status, UndoPayment } from "./worklist";
+import { t } from "./workMessages";
 
 type Form = FormEvent<HTMLFormElement>;
 function read(e: Form) {
@@ -36,7 +38,12 @@ function minor(value: string) {
 	return Number(integer || 0) * 100 + Number(fraction.padEnd(2, "0"));
 }
 function decimal(amount?: number) {
-	return amount ? String(amount / 100) : "";
+	return amount
+		? (amount / 100).toLocaleString(locale, {
+				useGrouping: false,
+				maximumFractionDigits: 2,
+			})
+		: "";
 }
 function Price({
 	id,
@@ -57,9 +64,11 @@ function Price({
 			value={value}
 			id={id}
 			inputMode="decimal"
-			placeholder="0,00"
+			placeholder={t("0,00")}
 			pattern="[0-9]{1,9}([.,][0-9]{1,2})?"
-			title={`Сумма в ${currency}, максимум две цифры после запятой`}
+			title={t("Сумма в {currency}, максимум две цифры после запятой", {
+				currency,
+			})}
 			required={!optional}
 			disabled={disabled}
 			onChange={(e) => set(e.target.value)}
@@ -69,13 +78,13 @@ function Price({
 function Note({ value }: { value?: string }) {
 	return (
 		<label className="wide">
-			Комментарий
+			{t("Комментарий")}
 			<textarea
 				name="note"
 				maxLength={2000}
 				defaultValue={value}
 				rows={2}
-				placeholder="Необязательно"
+				placeholder={t("Необязательно")}
 			/>
 		</label>
 	);
@@ -84,7 +93,7 @@ function Footer({
 	busy,
 	error,
 	back,
-	title = "Сохранить",
+	title = t("Сохранить"),
 }: {
 	busy: boolean;
 	error: string;
@@ -105,10 +114,10 @@ function Footer({
 					onClick={back}
 					disabled={busy}
 				>
-					Отмена
+					{t("Отмена")}
 				</button>
 				<button className="primary" disabled={busy} type="submit">
-					{busy ? "Сохранение…" : title}
+					{busy ? t("Сохранение…") : title}
 				</button>
 			</div>
 		</>
@@ -143,12 +152,12 @@ function CompanyEditor({
 	}
 	return (
 		<Dialog
-			title={item ? "Редактировать компанию" : "Новая компания"}
+			title={item ? t("Редактировать компанию") : t("Новая компания")}
 			close={close}
 		>
 			<form className="form" onSubmit={submit}>
 				<label className="wide">
-					Название компании
+					{t("Название компании")}
 					<input
 						required
 						defaultValue={item?.name}
@@ -157,16 +166,16 @@ function CompanyEditor({
 					/>
 				</label>
 				<label>
-					Контакт
+					{t("Контакт")}
 					<input
 						name="contact"
 						defaultValue={item?.contact}
-						placeholder="Телефон или почта"
+						placeholder={t("Телефон или почта")}
 						maxLength={250}
 					/>
 				</label>
 				<label htmlFor="rate">
-					Ставка за час, {currency}
+					{t("Ставка за час")}, {currency}
 					<Price id="rate" value={rate} set={setRate} optional />
 				</label>
 				<Note value={item?.note} />
@@ -177,7 +186,7 @@ function CompanyEditor({
 							name="archived"
 							defaultChecked={!!item.archived}
 						/>
-						В архиве
+						{t("В архиве")}
 					</label>
 				)}
 				<Footer busy={busy} error={error} back={close} />
@@ -256,7 +265,7 @@ function WorkEditor({
 		const get = read(e);
 		run(async (save) => {
 			if (!Number.isSafeInteger(amount) || amount < 1)
-				throw new Error("Проверьте сумму и длительность работы");
+				throw new Error(t("Проверьте сумму и длительность работы"));
 			const base = {
 				id: edit ? item.id : undefined,
 				version: edit ? item.version : undefined,
@@ -292,16 +301,16 @@ function WorkEditor({
 				}
 			}
 			open(null);
-			refresh(recurring ? "Подписка сохранена" : "Работа сохранена");
+			refresh(recurring ? t("Подписка сохранена") : t("Работа сохранена"));
 		});
 	}
 	const title = edit
 		? recurring
-			? "Изменить подписку"
-			: "Изменить работу"
+			? t("Изменить подписку")
+			: t("Изменить работу")
 		: recurring
-			? "Новая подписка"
-			: "Новая работа";
+			? t("Новая подписка")
+			: t("Новая работа");
 	return (
 		<>
 			<Dialog title={title} close={back}>
@@ -340,7 +349,7 @@ function WorkEditor({
 						</div>
 					)}
 					<label className="wide">
-						{recurring ? "Название подписки" : "Название работы"}
+						{recurring ? t("Название подписки") : t("Название работы")}
 						<input
 							name="title"
 							defaultValue={item?.title}
@@ -348,16 +357,16 @@ function WorkEditor({
 							maxLength={160}
 							placeholder={
 								recurring
-									? "Например, лицензия на программу"
-									: "Например, настройка сервера"
+									? t("Например, лицензия на программу")
+									: t("Например, настройка сервера")
 							}
 						/>
 					</label>
 					<div className="field">
-						Клиент
+						{t("Клиент")}
 						<div className="field-row">
 							<CompanySelect
-								placeholder="Выберите клиента"
+								placeholder={t("Выберите клиента")}
 								value={client}
 								set={assign}
 								required
@@ -367,8 +376,8 @@ function WorkEditor({
 								<button
 									type="button"
 									className="icon"
-									aria-label="Добавить клиента"
-									title="Новая компания"
+									aria-label={t("Добавить клиента")}
+									title={t("Новая компания")}
 									onClick={() => setInline("client")}
 								>
 									<Plus />
@@ -377,10 +386,10 @@ function WorkEditor({
 						</div>
 					</div>
 					<div className="field">
-						Кто платит
+						{t("Кто платит")}
 						<div className="field-row">
 							<CompanySelect
-								placeholder="Клиент напрямую"
+								placeholder={t("Клиент напрямую")}
 								value={payer}
 								set={(id) => setPayer(id === client ? undefined : id)}
 								disabled={locked}
@@ -389,8 +398,8 @@ function WorkEditor({
 								<button
 									type="button"
 									className="icon"
-									aria-label="Добавить плательщика"
-									title="Новая компания"
+									aria-label={t("Добавить плательщика")}
+									title={t("Новая компания")}
 									onClick={() => setInline("payer")}
 								>
 									<Plus />
@@ -399,7 +408,7 @@ function WorkEditor({
 						</div>
 					</div>
 					<label>
-						{recurring ? "Начало подписки" : "Дата работы"}
+						{recurring ? t("Начало подписки") : t("Дата работы")}
 						<input
 							type="date"
 							value={day}
@@ -416,7 +425,7 @@ function WorkEditor({
 					</label>
 					{recurring ? (
 						<label>
-							Конец подписки
+							{t("Конец подписки")}
 							<input
 								type="date"
 								min={day}
@@ -427,7 +436,7 @@ function WorkEditor({
 						</label>
 					) : (
 						<label>
-							Статус задачи
+							{t("Статус задачи")}
 							<select
 								value={state}
 								disabled={locked || completed}
@@ -448,7 +457,7 @@ function WorkEditor({
 					{recurring && (
 						<>
 							<label>
-								Дата оплаты
+								{t("Дата оплаты")}
 								<input
 									type="date"
 									name="due_date"
@@ -458,37 +467,39 @@ function WorkEditor({
 								/>
 							</label>
 							<label>
-								Точка или объект
+								{t("Точка или объект")}
 								<input
 									name="location"
 									defaultValue={subscription?.location}
-									placeholder="Например, магазин № 1"
+									placeholder={t("Например, магазин № 1")}
 									maxLength={120}
 								/>
 							</label>
 							<p className="hint wide">
-								День оплаты повторяется ежемесячно. Без даты чек остаётся в
-								долге без просрочки.
-								{edit && " Новый срок применяется ко всем непогашенным чекам."}
+								{t(
+									"День оплаты повторяется ежемесячно. Без даты чек остаётся в долге без просрочки.",
+								)}
+								{edit &&
+									` ${t("Новый срок применяется ко всем непогашенным чекам.")}`}
 							</p>
 						</>
 					)}
 					<label htmlFor="price">
 						{recurring
-							? "За лицензию в месяц"
+							? t("За лицензию в месяц")
 							: kind === "hourly"
-								? "Ставка за час"
-								: "Сумма"}
+								? t("Ставка за час")
+								: t("Сумма")}
 						, {currency}
 						<Price id="price" value={price} set={setPrice} disabled={locked} />
 					</label>
 					{!recurring && (
 						<div className="field">
-							Время работы
+							{t("Время работы")}
 							<div className="field-row">
 								<input
 									type="number"
-									aria-label="Часы"
+									aria-label={t("Часы")}
 									min="0"
 									max="744"
 									placeholder="0"
@@ -496,10 +507,10 @@ function WorkEditor({
 									disabled={locked}
 									onChange={(e) => setHours(e.target.value)}
 								/>
-								ч
+								{t("ч")}
 								<input
 									type="number"
-									aria-label="Минуты"
+									aria-label={t("Минуты")}
 									min="0"
 									max="59"
 									placeholder="0"
@@ -507,14 +518,14 @@ function WorkEditor({
 									disabled={locked}
 									onChange={(e) => setMins(e.target.value)}
 								/>
-								мин
+								{t("мин")}
 							</div>
 						</div>
 					)}
 					{recurring ? (
 						<>
 							<label>
-								Количество лицензий
+								{t("Количество лицензий")}
 								<input
 									type="number"
 									inputMode="numeric"
@@ -532,12 +543,12 @@ function WorkEditor({
 									name="active"
 									defaultChecked={subscription ? !!subscription.active : true}
 								/>
-								Начисления включены
+								{t("Начисления включены")}
 							</label>
 						</>
 					) : (
 						<label>
-							Оплатить до
+							{t("Оплатить до")}
 							<input
 								type="date"
 								value={due}
@@ -549,24 +560,28 @@ function WorkEditor({
 						</label>
 					)}
 					<div className="total">
-						<span>{recurring ? "В месяц" : "Итого"}</span>
+						<span>{recurring ? t("В месяц") : t("Итого")}</span>
 						<strong>
 							{money(Number.isFinite(amount) ? amount : 0)} {currency}
 						</strong>
 					</div>
 					{recurring && (
 						<p className="hint wide">
-							Первый чек — в день начала подписки, затем 1-го числа каждого
-							месяца.{" "}
+							{t(
+								"Первый чек — в день начала подписки, затем 1-го числа каждого месяца.",
+							)}{" "}
 							{edit
-								? "Новый тариф действует на будущие чеки. Месяцы паузы пропускаются."
-								: "За прошедшие месяцы чеки создадутся сразу."}
+								? t(
+										"Новый тариф действует на будущие чеки. Месяцы паузы пропускаются.",
+									)
+								: t("За прошедшие месяцы чеки создадутся сразу.")}
 						</p>
 					)}
 					{locked && (
 						<p className="hint wide">
-							По чеку есть оплаты. Для изменения суммы или плательщика сначала
-							отмените их.
+							{t(
+								"По чеку есть оплаты. Для изменения суммы или плательщика сначала отмените их.",
+							)}
 						</p>
 					)}
 					<Note value={item?.note} />
@@ -576,10 +591,10 @@ function WorkEditor({
 						back={back}
 						title={
 							edit
-								? "Сохранить"
+								? t("Сохранить")
 								: recurring
-									? "Создать подписку"
-									: "Добавить работу"
+									? t("Создать подписку")
+									: t("Добавить работу")
 						}
 					/>
 				</form>
@@ -591,7 +606,7 @@ function WorkEditor({
 						if (inline === "client") assign(c.id, c.rate_minor);
 						else setPayer(c.id);
 						setInline(undefined);
-						refresh("Компания добавлена", true);
+						refresh(t("Компания добавлена"), true);
 					}}
 				/>
 			)}
@@ -608,14 +623,17 @@ function CancelCheck({ work, back }: { work: Work; back: () => void }) {
 	function submit(e: Form) {
 		const reason = read(e)("reason");
 		run(async (save) => {
-			if (!reason) throw new Error("Укажите причину отмены");
+			if (!reason) throw new Error(t("Укажите причину отмены"));
 			await save("cancel_work", { id: work.id, version: work.version, reason });
 			open(null);
-			refresh("Чек отменён");
+			refresh(t("Чек отменён"));
 		});
 	}
 	return (
-		<Dialog title={`Отменить чек № ${work.id}?`} close={() => !busy && back()}>
+		<Dialog
+			title={t("Отменить чек № {id}?", { id: work.id })}
+			close={() => !busy && back()}
+		>
 			<form className="form" onSubmit={submit}>
 				<div className="note wide">
 					{work.title}
@@ -623,13 +641,14 @@ function CancelCheck({ work, back }: { work: Work; back: () => void }) {
 					{work.payer} · {money(work.total_minor)} {currency}
 				</div>
 				<p className="hint wide">
-					Сумма выйдет из начислений и долга. Чек сохранится в разделе
-					«Отменённые» только для просмотра. Вернуть его в работу нельзя.
+					{t(
+						"Сумма выйдет из начислений и долга. Чек сохранится в разделе «Отменённые» только для просмотра. Вернуть его в работу нельзя.",
+					)}
 					{work.subscription_id &&
-						" Подписка продолжит действовать по своему расписанию. Повторного чека за этот месяц не будет."}
+						` ${t("Подписка продолжит действовать по своему расписанию. Повторного чека за этот месяц не будет.")}`}
 				</p>
 				<label className="wide">
-					Причина отмены
+					{t("Причина отмены")}
 					<textarea
 						required
 						name="reason"
@@ -650,10 +669,10 @@ function CancelCheck({ work, back }: { work: Work; back: () => void }) {
 						onClick={back}
 						disabled={busy}
 					>
-						Назад
+						{t("Назад")}
 					</button>
 					<button className="secondary danger" type="submit" disabled={busy}>
-						{busy ? "Отмена…" : "Подтвердить отмену"}
+						{busy ? t("Отмена…") : t("Подтвердить отмену")}
 					</button>
 				</div>
 			</form>
@@ -687,7 +706,7 @@ function Detail({ id }: { id: number }) {
 	if (cancelling && w && editable && w.state === "done" && !w.paid_minor)
 		return <CancelCheck work={w} back={() => setCancelling(false)} />;
 	return (
-		<Dialog title={`Чек № ${id}`} close={() => open(null)}>
+		<Dialog title={t("Чек № {id}", { id })} close={() => open(null)}>
 			{!w ? (
 				<Loading error={result.error} />
 			) : (
@@ -697,42 +716,42 @@ function Detail({ id }: { id: number }) {
 						<Status work={w} />
 					</div>
 					<dl>
-						<dt>Клиент</dt>
+						<dt>{t("Клиент")}</dt>
 						<dd>{w.client}</dd>
-						<dt>Плательщик</dt>
+						<dt>{t("Плательщик")}</dt>
 						<dd>{w.payer}</dd>
-						<dt>Дата работы</dt>
+						<dt>{t("Дата работы")}</dt>
 						<dd>{fullDate(w.work_date)}</dd>
-						<dt>Тип</dt>
+						<dt>{t("Тип")}</dt>
 						<dd>
 							{kindNames[w.kind]}
 							{w.kind === "hourly"
-								? ` · ${money(w.price_minor)} ${currency}/ч`
+								? ` · ${money(w.price_minor)} ${currency}/${t("ч")}`
 								: ""}
 						</dd>
-						<dt>Время</dt>
+						<dt>{t("Время")}</dt>
 						<dd>{duration(w.minutes)}</dd>
-						<dt>Срок оплаты</dt>
-						<dd>{w.due_date ? fullDate(w.due_date) : "Не задан"}</dd>
-						<dt>Сумма</dt>
+						<dt>{t("Срок оплаты")}</dt>
+						<dd>{w.due_date ? fullDate(w.due_date) : t("Не задан")}</dd>
+						<dt>{t("Сумма")}</dt>
 						<dd>
 							{money(w.total_minor)} {currency}
 						</dd>
 						{w.state === "void" && (
 							<>
-								<dt>Дата отмены</dt>
-								<dd>{w.void_date ? fullDate(w.void_date) : "Не указана"}</dd>
-								<dt>Причина отмены</dt>
-								<dd>{w.void_reason || "Не указана"}</dd>
+								<dt>{t("Дата отмены")}</dt>
+								<dd>{w.void_date ? fullDate(w.void_date) : t("Не указана")}</dd>
+								<dt>{t("Причина отмены")}</dt>
+								<dd>{w.void_reason || t("Не указана")}</dd>
 							</>
 						)}
 						{w.state === "done" && (
 							<>
-								<dt>Оплачено</dt>
+								<dt>{t("Оплачено")}</dt>
 								<dd>
 									{money(w.paid_minor)} {currency}
 								</dd>
-								<dt>К получению</dt>
+								<dt>{t("К получению")}</dt>
 								<dd>
 									<strong>
 										{money(w.total_minor - w.paid_minor)} {currency}
@@ -745,7 +764,7 @@ function Detail({ id }: { id: number }) {
 					{!can("payments.read") ? null : payments.result ? (
 						payments.result.total > 0 && (
 							<>
-								<h3>История оплат</h3>
+								<h3>{t("История оплат")}</h3>
 								{payments.result.items.map((p) => (
 									<div
 										className={`payment-row ${p.reversed ? "reversed" : ""}`}
@@ -768,9 +787,9 @@ function Detail({ id }: { id: number }) {
 					)}
 					{editable && w.state === "done" && w.paid_minor > 0 && (
 						<p className="hint">
-							Для отмены чека сначала отмените каждую оплату отдельно.
+							{t("Для отмены чека сначала отмените каждую оплату отдельно.")}
 							{!can("payments.reverse") &&
-								" Обратитесь к пользователю с правом отмены оплат."}
+								` ${t("Обратитесь к пользователю с правом отмены оплат.")}`}
 						</p>
 					)}
 					<div className="footer">
@@ -781,15 +800,15 @@ function Detail({ id }: { id: number }) {
 								onClick={() => setCancelling(true)}
 								disabled={w.paid_minor > 0}
 							>
-								Отменить чек
+								{t("Отменить чек")}
 							</button>
 						)}
 						{editable && w.kind !== "monthly" && (
 							<button
 								className="icon"
 								type="button"
-								aria-label="Скопировать работу"
-								title="Скопировать работу"
+								aria-label={t("Скопировать работу")}
+								title={t("Скопировать работу")}
 								onClick={() => setCopy(true)}
 							>
 								<Copy />
@@ -802,7 +821,7 @@ function Detail({ id }: { id: number }) {
 								onClick={() => open({ type: "work", item: w })}
 							>
 								<Pencil size={16} />
-								Изменить
+								{t("Изменить")}
 							</button>
 						)}
 						{can("payments.write") && payable(w) && (
@@ -812,7 +831,7 @@ function Detail({ id }: { id: number }) {
 								onClick={() => open({ type: "payment", item: w })}
 							>
 								<CircleDollarSign size={18} />
-								Внести оплату
+								{t("Внести оплату")}
 							</button>
 						)}
 					</div>
@@ -840,25 +859,31 @@ function Pay({ work: w }: { work: Work }) {
 				paid_date: get("date") || null,
 				note: get("note"),
 			});
-			refresh("Оплата учтена");
+			refresh(t("Оплата учтена"));
 			back();
 		});
 	}
 	return (
-		<Dialog title="Внести оплату" close={back}>
+		<Dialog title={t("Внести оплату")} close={back}>
 			<form className="form" onSubmit={submit}>
 				<div className="note wide">
 					{w.title}
 					<br />
-					{w.payer} · Остаток {money(w.total_minor - w.paid_minor)} {currency}
+					{w.payer} · {t("Остаток")} {money(w.total_minor - w.paid_minor)}{" "}
+					{currency}
 				</div>
 				<label htmlFor="payment">
-					Получено, {currency}
+					{t("Получено")}, {currency}
 					<Price id="payment" value={price} set={setPrice} />
 				</label>
 				<PaymentDate min={w.work_date} />
 				<Note />
-				<Footer busy={busy} error={error} back={back} title="Учесть оплату" />
+				<Footer
+					busy={busy}
+					error={error}
+					back={back}
+					title={t("Учесть оплату")}
+				/>
 			</form>
 		</Dialog>
 	);
@@ -872,7 +897,7 @@ export function Modal({ state }: { state: ModalState }) {
 					item={state.item}
 					onSaved={() => {
 						open(null);
-						refresh("Компания сохранена", true);
+						refresh(t("Компания сохранена"), true);
 					}}
 					close={() => open(null)}
 				/>

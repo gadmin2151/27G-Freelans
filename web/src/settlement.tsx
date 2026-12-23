@@ -8,15 +8,18 @@ import {
 	useStore,
 	type Work,
 } from "./core";
+import { t } from "./workMessages";
 
 export function PaymentDate({ min }: { min: string }) {
 	const { session } = useStore();
 	return (
 		<label>
-			Дата оплаты
+			{t("Дата оплаты")}
 			<input type="date" name="date" min={min} max={session.today} />
 			<span className="hint">
-				Если оставить пустой, при подтверждении запишется сегодняшняя дата.
+				{t(
+					"Если оставить пустой, при подтверждении запишется сегодняшняя дата.",
+				)}
 			</span>
 		</label>
 	);
@@ -65,27 +68,30 @@ export function SelectionBar({
 						disabled={!eligible.length || tooMany}
 						onChange={(e) => toggle(eligible, e.target.checked)}
 					/>
-					Выбрать все на странице
+					{t("Выбрать все на странице")}
 				</label>
-				{tooMany && <span>До {selectionLimit} чеков за раз</span>}
+				{tooMany && (
+					<span>{t("До {limit} чеков за раз", { limit: selectionLimit })}</span>
+				)}
 				{items.size > 0 && (
 					<>
 						<strong aria-live="polite">
-							Выбрано {items.size} · {money(total)} {currency}
+							{t("Выбрано {count}", { count: items.size })} · {money(total)}{" "}
+							{currency}
 						</strong>
 						<button
 							type="button"
 							className="link"
 							onClick={() => toggle(selected, false)}
 						>
-							Снять выбор
+							{t("Снять выбор")}
 						</button>
 						<button
 							type="button"
 							className="primary"
 							onClick={() => confirm(true)}
 						>
-							<CircleDollarSign size={17} /> Отметить оплаченными
+							<CircleDollarSign size={17} /> {t("Отметить оплаченными")}
 						</button>
 					</>
 				)}
@@ -133,20 +139,20 @@ function SettleDialog({
 			);
 			close();
 			refresh(
-				`Оплачено ${result.count} · ${money(result.amount_minor)} ${currency}`,
+				`${t("Оплачено {count}", { count: result.count })} · ${money(result.amount_minor)} ${currency}`,
 			);
 		});
 	}
 	return (
 		<Dialog
-			title="Подтверждение оплаты"
+			title={t("Подтверждение оплаты")}
 			close={() => {
 				if (!busy) close();
 			}}
 		>
 			<form className="form" onSubmit={submit}>
 				<div className="total wide">
-					<span>Выбрано чеков · {works.length}</span>
+					<span>{t("Выбрано чеков · {count}", { count: works.length })}</span>
 					<strong>
 						{money(total)} {currency}
 					</strong>
@@ -157,7 +163,8 @@ function SettleDialog({
 							<div>
 								<strong>{w.payer}</strong>
 								<div className="hint">
-									№ {w.id} · {fullDate(w.work_date)} · {w.title}
+									{t("№ {id}", { id: w.id })} · {fullDate(w.work_date)} ·{" "}
+									{w.title}
 								</div>
 							</div>
 							<strong>
@@ -170,14 +177,15 @@ function SettleDialog({
 					<PaymentDate min={minDate} />
 				</div>
 				<p className="hint wide">
-					Подтвердите получение денег. По каждому чеку будет внесён только
-					неоплаченный остаток.
+					{t(
+						"Подтвердите получение денег. По каждому чеку будет внесён только неоплаченный остаток.",
+					)}
 				</p>
 				{error && (
 					<div className="error wide" role="alert">
 						{error}{" "}
 						<button className="link" type="button" onClick={() => refresh()}>
-							Обновить список
+							{t("Обновить список")}
 						</button>
 					</div>
 				)}
@@ -188,10 +196,10 @@ function SettleDialog({
 						disabled={busy}
 						onClick={close}
 					>
-						Отмена
+						{t("Отмена")}
 					</button>
 					<button className="primary" type="submit" disabled={busy}>
-						{busy ? "Сохранение…" : "Подтвердить оплату"}
+						{busy ? t("Сохранение…") : t("Подтвердить оплату")}
 					</button>
 				</div>
 			</form>

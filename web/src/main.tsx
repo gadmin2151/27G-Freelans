@@ -26,9 +26,11 @@ import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { SignIn, Users } from "./access";
+import { t } from "./baseMessages";
 import { Connect } from "./connect";
 import {
 	type Company,
+	configureLanguage,
 	type Filter,
 	loadCompanies,
 	type ModalState,
@@ -65,7 +67,7 @@ const pages = {
 	users: { icon: UsersRound, label: "Пользователи", view: Users },
 	settings: { icon: Settings2, label: "Настройки", view: Settings },
 	connect: { icon: Cable, label: "API и MCP", view: Connect },
-};
+} as const;
 function available(page: Page, user: User) {
 	if (page === "connect") return true;
 	if (page === "users" || page === "settings") return user.admin;
@@ -106,7 +108,7 @@ function DateNav() {
 			<button
 				className="icon"
 				type="button"
-				aria-label="Предыдущий месяц"
+				aria-label={t("Предыдущий месяц")}
 				disabled={month === "2000-01"}
 				onClick={() => choose(move(month, -1))}
 			>
@@ -128,7 +130,7 @@ function DateNav() {
 			<button
 				className="icon"
 				type="button"
-				aria-label="Следующий месяц"
+				aria-label={t("Следующий месяц")}
 				disabled={month === "2099-12"}
 				onClick={() => choose(move(month, 1))}
 			>
@@ -140,7 +142,7 @@ function DateNav() {
 						<button
 							className="icon"
 							type="button"
-							aria-label="Предыдущий год"
+							aria-label={t("Предыдущий год")}
 							disabled={year <= 2000}
 							onClick={() => setYear(year - 1)}
 						>
@@ -150,7 +152,7 @@ function DateNav() {
 						<button
 							type="button"
 							className="icon"
-							aria-label="Следующий год"
+							aria-label={t("Следующий год")}
 							disabled={year >= 2099}
 							onClick={() => setYear(year + 1)}
 						>
@@ -177,7 +179,7 @@ function DateNav() {
 						className="link"
 						onClick={() => choose(session.today.slice(0, 7))}
 					>
-						Текущий месяц
+						{t("Текущий месяц")}
 					</button>
 				</div>
 			)}
@@ -208,12 +210,12 @@ function Layout() {
 		) && !(page === "works" && nav.all);
 	const add =
 		page === "companies"
-			? "Добавить компанию"
+			? t("Добавить компанию")
 			: page === "subscriptions"
-				? "Добавить подписку"
+				? t("Добавить подписку")
 				: page === "payments"
-					? "Внести оплату"
-					: "Добавить работу";
+					? t("Внести оплату")
+					: t("Добавить работу");
 	function action() {
 		if (page === "payments") go("works", { status: "outstanding" }, true);
 		else if (page === "companies") open({ type: "company" });
@@ -221,7 +223,8 @@ function Layout() {
 		else open({ type: "work" });
 	}
 	function item(key: Page) {
-		const { icon: Icon, label: title } = pages[key];
+		const { icon: Icon, label: pageLabel } = pages[key];
+		const title = t(pageLabel);
 		return (
 			<button
 				type="button"
@@ -247,7 +250,7 @@ function Layout() {
 				<button
 					type="button"
 					className="shade"
-					aria-label="Закрыть меню"
+					aria-label={t("Закрыть меню")}
 					onClick={() => setMobile(false)}
 				/>
 			)}
@@ -262,7 +265,7 @@ function Layout() {
 					<span>27G Freelance</span>
 					<button
 						type="button"
-						aria-label="Закрыть"
+						aria-label={t("Закрыть")}
 						className="mobile icon"
 						onClick={() => setMobile(false)}
 					>
@@ -286,8 +289,8 @@ function Layout() {
 						<button
 							type="button"
 							className="collapse"
-							aria-label={slim ? "Развернуть меню" : "Свернуть меню"}
-							title={slim ? "Развернуть меню" : "Свернуть меню"}
+							aria-label={slim ? t("Развернуть меню") : t("Свернуть меню")}
+							title={slim ? t("Развернуть меню") : t("Свернуть меню")}
 							onClick={() => setSlim(!slim)}
 						>
 							{slim ? (
@@ -295,14 +298,14 @@ function Layout() {
 							) : (
 								<PanelLeftClose size={20} />
 							)}
-							<span>Свернуть меню</span>
+							<span>{t("Свернуть меню")}</span>
 						</button>
 					</nav>
 					<button
 						type="button"
 						className="profile"
-						title="Моя учётная запись"
-						aria-label="Моя учётная запись"
+						title={t("Моя учётная запись")}
+						aria-label={t("Моя учётная запись")}
 						onClick={() => {
 							open({ type: "profile" });
 							setMobile(false);
@@ -323,13 +326,13 @@ function Layout() {
 				<header>
 					<button
 						type="button"
-						aria-label="Меню"
+						aria-label={t("Меню")}
 						className="mobile icon"
 						onClick={() => setMobile(true)}
 					>
 						<Menu />
 					</button>
-					<h1>{label}</h1>
+					<h1>{t(label)}</h1>
 					<div className="head-actions">
 						{dateVisible && <DateNav />}
 						{allowAdd && (
@@ -426,7 +429,7 @@ function Dashboard({
 					className="link"
 					onClick={() => location.reload()}
 				>
-					Обновить страницу
+					{t("Обновить страницу")}
 				</button>
 			</div>
 		);
@@ -462,6 +465,15 @@ function App() {
 	const [session, set] = useState<SessionResult>();
 	const [error, fail] = useState("");
 	useEffect(() => {
+		if (session?.language !== "auto") return;
+		function followDevice() {
+			configureLanguage("auto");
+			set((current) => current && { ...current });
+		}
+		window.addEventListener("languagechange", followDevice);
+		return () => window.removeEventListener("languagechange", followDevice);
+	}, [session?.language]);
+	useEffect(() => {
 		let active = true;
 		function check() {
 			start("start")
@@ -492,7 +504,7 @@ function App() {
 					type="button"
 					onClick={() => location.reload()}
 				>
-					Повторить
+					{t("Повторить")}
 				</button>
 			</div>
 		);

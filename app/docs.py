@@ -30,11 +30,11 @@ ACCESS = "Администрирование"
 PERIOD = {"from_month": "2026-01", "to_month": "2026-03"}
 DATES = {"payer_id": 2, "from_date": "2026-01-01", "to_date": "2026-01-31"}
 CATALOG: dict[str, tuple[str, str, dict[str, Any]]] = {
-    "get_settings": (ACCESS, "Получить текущую валюту и версию", {}),
+    "get_settings": (ACCESS, "Получить язык, валюту и версию настроек", {}),
     "save_settings": (
         ACCESS,
-        "Изменить валюту без пересчёта сумм",
-        {"version": 1, "currency": "EUR", "confirm_relabel": False},
+        "Изменить общий язык интерфейса или валюту без пересчёта сумм",
+        {"version": 1, "language": "auto"},
     ),
     "list_companies": (
         COMPANY,
@@ -134,7 +134,7 @@ CATALOG: dict[str, tuple[str, str, dict[str, Any]]] = {
     ),
     "statement_pdf": (
         STATEMENT,
-        "Скачать акт в PDF на русском или румынском",
+        "Скачать акт в PDF на русском, румынском или английском",
         {"id": 1, "language": "ro"},
     ),
     "list_users": (ACCESS, "Пользователи и права", {}),

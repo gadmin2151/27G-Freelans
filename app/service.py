@@ -12,8 +12,10 @@ from .db import (
     Problem,
     connection,
     currency,
+    document_language,
     generate,
     license_title,
+    preferences,
     tick,
     today_local,
 )
@@ -84,6 +86,8 @@ def execute(
                     if isinstance(data, m.Subscription)
                     else set()
                 )
+                if isinstance(data, m.SaveSettings) and data.language is None:
+                    omit.add("language")
                 fingerprint = hashlib.sha256(
                     (name + data.model_dump_json(exclude=omit)).encode()
                 ).hexdigest()
@@ -95,7 +99,14 @@ def execute(
                         raise Problem(
                             "Ключ повтора уже использован для другой операции"
                         )
-                    return dict(json.loads(previous["result"]))
+                    cached = dict(json.loads(previous["result"]))
+                    if isinstance(data, m.SaveSettings) and "language" not in cached:
+                        # Currency-only requests before migration 11 used the old response.
+                        cached.update(
+                            language="auto",
+                            languages=list(get_args(m.LanguagePreference)),
+                        )
+                    return cached
             if auth.RULES[name] == "admin":
                 value = handler(db, data, actor)
             elif name in {"save_work", "cancel_work"}:
@@ -727,38 +738,53 @@ def report(db: sqlite3.Connection, data: m.Period, today: date) -> Result:
 
 @operation
 def export_csv(db: sqlite3.Connection, data: m.Export, today: date) -> Result:
-    """Export completed checks for report filters. Semicolon-delimited CSV, 200 rows at a time. Append chunks while next_offset is not null."""
+    """Export completed invoices in ru, ro or en. Defaults to the global language, or ru in auto mode. Semicolon-delimited CSV, 200 rows at a time. Append chunks while next_offset is not null."""
     import csv
     import io
 
-    batch = list_works(db, m.Works(**data.model_dump(), state="done", limit=200), today)
+    language = document_language(db, data.language)
+    filters = data.model_dump(exclude={"language"})
+    batch = list_works(db, m.Works(**filters, state="done", limit=200), today)
     buffer = io.StringIO()
     writer = csv.writer(buffer, delimiter=";")
+
+    def label(ru: str, ro: str, en: str) -> str:
+        if language == "en":
+            return en
+        return ro if language == "ro" else ru
+
     if data.offset == 0:
         code = currency(db)
         writer.writerow(
             [
-                "№",
-                "Дата",
-                "Работа",
-                "Клиент",
-                "Плательщик",
-                "Тип",
-                "Минуты",
-                f"Тариф {code}",
-                f"Начислено {code}",
-                f"Оплачено {code}",
-                f"Остаток {code}",
-                "Срок оплаты",
-                "Комментарий",
+                label("№", "Nr.", "No."),
+                label("Дата", "Dată", "Date"),
+                label("Работа", "Lucrare", "Work"),
+                label("Клиент", "Client", "Client"),
+                label("Плательщик", "Plătitor", "Payer"),
+                label("Тип", "Tip", "Type"),
+                label("Минуты", "Minute", "Minutes"),
+                label("Тариф", "Tarif", "Rate") + f" {code}",
+                label("Начислено", "Facturat", "Billed") + f" {code}",
+                label("Оплачено", "Achitat", "Paid") + f" {code}",
+                label("Остаток", "Sold", "Balance") + f" {code}",
+                label("Срок оплаты", "Data scadentă", "Due date"),
+                label("Комментарий", "Comentariu", "Comment"),
             ]
         )
+
+    kinds = {
+        "fixed": label("Фиксированная", "Preț fix", "Fixed price"),
+        "hourly": label("Почасовая", "Pe oră", "Hourly"),
+        "monthly": label("Подписка", "Abonament", "Subscription"),
+    }
+    decimal = "." if language == "en" else ","
 
     def safe(cell: str) -> str:
         return "'" + cell if cell.lstrip().startswith(("=", "+", "-", "@")) else cell
 
     def money(n: int) -> str:
-        return f"{n // 100},{n % 100:02d}"
+        return f"{n // 100}{decimal}{n % 100:02d}"
 
     for row in batch["items"]:
         writer.writerow(
@@ -768,11 +794,7 @@ def export_csv(db: sqlite3.Connection, data: m.Export, today: date) -> Result:
                 safe(row["title"]),
                 safe(row["client"]),
                 safe(row["payer"]),
-                {
-                    "fixed": "Фиксированная",
-                    "hourly": "Почасовая",
-                    "monthly": "Подписка",
-                }[row["kind"]],
+                kinds[row["kind"]],
                 row["minutes"],
                 money(row["price_minor"]),
                 money(row["total_minor"]),
@@ -816,13 +838,15 @@ def compare_work(
 
 
 def settings(db: sqlite3.Connection) -> Result:
-    row = db.execute("SELECT version,currency FROM settings WHERE id=1").fetchone()
-    return dict(row) | {"currencies": list(get_args(m.Currency))}
+    return dict(preferences(db)) | {
+        "currencies": list(get_args(m.Currency)),
+        "languages": list(get_args(m.LanguagePreference)),
+    }
 
 
 @operation
 def get_settings(db: sqlite3.Connection, data: m.GetSettings, today: date) -> Result:
-    """Current ledger currency and version. All amounts are integer hundredths of this currency."""
+    """Global language, ledger currency, supported options and version. Amounts are integer hundredths of the currency."""
     return settings(db)
 
 
@@ -830,12 +854,13 @@ def get_settings(db: sqlite3.Connection, data: m.GetSettings, today: date) -> Re
 def save_settings(
     db: sqlite3.Connection, data: m.SaveSettings, actor: auth.Principal
 ) -> Result:
-    """Administrators only. Requires explicit confirmation. Change the global currency label without converting any stored amounts. Archived statements keep their original currency."""
-    if not data.confirm_relabel:
+    """Administrators only. Save the global language (auto follows each device) or currency independently. Currency requires confirm_relabel=true and never converts values. Archived statements keep their original currency."""
+    if data.currency is not None and not data.confirm_relabel:
         raise Problem("Подтвердите смену валюты без пересчёта сумм", 422)
     if not db.execute(
-        "UPDATE settings SET currency=?,version=version+1 WHERE id=1 AND version=?",
-        (data.currency, data.version),
+        """UPDATE settings SET currency=coalesce(?,currency),language=coalesce(?,language),
+        version=version+1 WHERE id=1 AND version=?""",
+        (data.currency, data.language, data.version),
     ).rowcount:
         raise Problem("Настройки изменены. Обновите страницу")
     return settings(db)

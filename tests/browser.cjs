@@ -212,7 +212,7 @@ async function test() {
 				0,
 			);
 		}
-		await reader.close();
+
 		await button("Моя учётная запись").click();
 		await button("Выйти").click();
 		await button("Войти").waitFor();
@@ -480,6 +480,103 @@ async function test() {
 			.waitFor();
 		await button("Обзор").click();
 		await amount(owed, "0");
+		// Language and currency are independent settings shared across browser contexts.
+		const login = await browser.newPage({
+			locale: "ro-MD",
+			viewport: { width: 390, height: 844 },
+		});
+		login.setDefaultTimeout(5000);
+		login.on("pageerror", (e) => errors.push(e.message));
+		await login.goto(url);
+		await login
+			.getByRole("heading", { name: "Autentificare", exact: true })
+			.waitFor();
+		assert.equal(await login.locator("html").getAttribute("lang"), "ro");
+		const language = page.locator("select[name=language]");
+		const currency = page.locator("select[name=currency]");
+		const save = page.locator(".preferences button[type=submit]");
+		const changeLanguage = async (value, heading) => {
+			await language.selectOption(value);
+			await save.click();
+			await page.getByRole("heading", { name: heading, exact: true }).waitFor();
+			assert.equal(await language.inputValue(), value);
+			assert.equal(await currency.inputValue(), "MDL");
+		};
+		await button("Настройки").click();
+		assert.equal(await language.inputValue(), "auto");
+		await changeLanguage("ro", "Setări");
+		await mobile("settings-ro");
+		await reader.reload();
+		await reader.getByRole("heading", { name: "Lucrări și facturi" }).waitFor();
+		assert.equal(await reader.locator("html").getAttribute("lang"), "ro");
+		await reader.close();
+		await login.goto(`${url}/docs`);
+		await login
+			.locator(".swagger-ui .info .title")
+			.filter({ hasText: "Documentația API" })
+			.waitFor();
+		await login
+			.getByText("Rezumat, datorii și încasări", { exact: true })
+			.waitFor();
+		await changeLanguage("en", "Settings");
+		await page.reload();
+		await button("Reports").click();
+		const englishCsv = page.waitForEvent("download");
+		await button("Invoices CSV").click();
+		assert.match(
+			fs.readFileSync(await (await englishCsv).path(), "utf8"),
+			/Date;Work;Client;Payer/,
+		);
+		await button("Reconciliation statement").click();
+		assert.equal(await page.getByLabel("PDF language").inputValue(), "en");
+		await login.reload();
+		await login
+			.getByText("Summary, debts and payments received", { exact: true })
+			.waitFor();
+		await login.goto(url);
+		await login.getByRole("button", { name: "Sign in", exact: true }).waitFor();
+		await login.locator("[name=login]").fill("reader");
+		await login
+			.locator("#current_password")
+			.fill(randomBytes(18).toString("hex"));
+		await login.getByRole("button", { name: "Sign in", exact: true }).click();
+		await login.getByText("Incorrect username or password").waitFor();
+		assert.equal(await login.locator("html").getAttribute("lang"), "en");
+		await button("Settings").click();
+		await currency.selectOption("EUR");
+		assert.equal(await save.isDisabled(), true);
+		await page.locator(".currency-warning input").check();
+		await save.click();
+		await page.locator(".preferences button[type=submit]:disabled").waitFor();
+		await page.locator(".currency-warning").waitFor({ state: "hidden" });
+		assert.equal(await currency.inputValue(), "EUR");
+		assert.equal(await language.inputValue(), "en");
+		await language.selectOption("auto");
+		await save.click();
+		await button("Настройки").waitFor();
+		assert.equal(await currency.inputValue(), "EUR");
+		assert.equal(await language.inputValue(), "auto");
+		await login.reload();
+		await login
+			.getByRole("heading", { name: "Autentificare", exact: true })
+			.waitFor();
+		await login.close();
+		const fallback = await browser.newPage({ locale: "fr-FR" });
+		fallback.setDefaultTimeout(5000);
+		await fallback.goto(url);
+		await fallback
+			.getByRole("heading", { name: "Sign in", exact: true })
+			.waitFor();
+		await fallback.evaluate(() => {
+			Object.defineProperty(navigator, "languages", {
+				value: ["de-DE", "ro-RO", "en-US"],
+			});
+			window.dispatchEvent(new Event("languagechange"));
+		});
+		await fallback
+			.getByRole("heading", { name: "Autentificare", exact: true })
+			.waitFor();
+		await fallback.close();
 		assert.deepEqual(errors, []);
 		console.log("Isolated browser workflow passed. Screenshots:", os.tmpdir());
 	} finally {

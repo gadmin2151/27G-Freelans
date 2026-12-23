@@ -9,7 +9,7 @@ from typing import Literal, Self
 from pydantic import Field, model_validator
 
 from . import models as m
-from .db import Problem, currency
+from .db import Problem, currency, document_language
 from .results import Output, Page
 
 MAX_ENTRIES = 2000
@@ -48,7 +48,7 @@ class StatusChange(m.Mutation):
 
 class Document(m.Input):
     id: m.Id
-    language: Literal["ru", "ro"] = "ru"
+    language: m.Language | None = None
 
 
 class Entry(Output):
@@ -275,16 +275,17 @@ def set_statement_status(
 
 
 def statement_pdf(db: sqlite3.Connection, data: Document, today: date) -> Pdf:
-    """Download a saved statement revision as base64 PDF with Russian (ru) or Romanian (ro) labels. Never send without explicit approval."""
+    """Download a saved statement as a base64 PDF in ru, ro or en. Defaults to the global language, or ru in auto mode. Never send without explicit approval."""
     from .statement_pdf import render
 
     statement = record(db, data.id)
     snapshot = db.execute(
         "SELECT snapshot FROM statements WHERE id=?", (data.id,)
     ).fetchone()[0]
-    content = render(statement, Preview.model_validate_json(snapshot), data.language)
+    language = document_language(db, data.language)
+    content = render(statement, Preview.model_validate_json(snapshot), language)
     return Pdf(
-        filename=f"27G-{statement.id}-{statement.to_date}-{data.language}.pdf",
+        filename=f"27G-{statement.id}-{statement.to_date}-{language}.pdf",
         pdf_base64=b64encode(content).decode("ascii"),
     )
 

@@ -43,18 +43,19 @@ import {
 	selectionLimit,
 } from "./settlement";
 import { TotalHeading } from "./totals";
+import { t } from "./workMessages";
 
 export function Status({ work: w }: { work: Work }) {
 	const [color, label] =
 		w.state !== "done"
 			? [w.state, stages[w.state]]
 			: w.paid_minor === w.total_minor
-				? ["paid", "Оплачено"]
+				? ["paid", t("Оплачено")]
 				: w.overdue
-					? ["late", "Просрочено"]
+					? ["late", t("Просрочено")]
 					: w.paid_minor
-						? ["partial", "Частично"]
-						: ["waiting", "Ожидает"];
+						? ["partial", t("Частично")]
+						: ["waiting", t("Ожидает")];
 	return (
 		<span className={`status ${color}`}>
 			<i />
@@ -84,7 +85,7 @@ export function WorkTable({
 	if (!items.length)
 		return (
 			<Empty>
-				Нет работ за выбранный период
+				{t("Нет работ за выбранный период")}
 				{can("works.write") && (
 					<button
 						className="link"
@@ -92,7 +93,7 @@ export function WorkTable({
 						onClick={() => open({ type: "work" })}
 					>
 						<Plus size={17} />
-						Добавить работу
+						{t("Добавить работу")}
 					</button>
 				)}
 			</Empty>
@@ -102,29 +103,32 @@ export function WorkTable({
 			<table className={totals ? "works-table with-totals" : "works-table"}>
 				<thead>
 					<tr>
-						{selection && <th aria-label="Выбор" />}
-						<th>Дата</th>
+						{selection && <th aria-label={t("Выбор")} />}
+						<th>{t("Дата")}</th>
 						<TotalHeading
-							label="Работа"
-							total={totals && `${count} шт. · ${duration(totals.minutes)}`}
+							label={t("Работа")}
+							total={
+								totals &&
+								`${t("{count} шт.", { count: count ?? items.length })} · ${duration(totals.minutes)}`
+							}
 						/>
-						<th>Клиент</th>
+						<th>{t("Клиент")}</th>
 						<TotalHeading
-							label="Плательщик"
-							prefix="Долг"
+							label={t("Плательщик")}
+							prefix={t("Долг")}
 							total={totals && `${money(totals.outstanding_minor)} ${currency}`}
 						/>
 						<TotalHeading
-							label="Сумма"
+							label={t("Сумма")}
 							right
 							total={totals && `${money(totals.total_minor)} ${currency}`}
 						/>
 						<TotalHeading
-							label="Статус"
-							prefix="Оплачено"
+							label={t("Статус")}
+							prefix={t("Оплачено")}
 							total={totals && `${money(totals.paid_minor)} ${currency}`}
 						/>
-						<th aria-label="Открыть" />
+						<th aria-label={t("Открыть")} />
 					</tr>
 				</thead>
 				<tbody>
@@ -150,7 +154,10 @@ export function WorkTable({
 											<label>
 												<input
 													type="checkbox"
-													aria-label={`Выбрать чек № ${w.id} · ${w.title}`}
+													aria-label={t("Выбрать чек № {id} · {title}", {
+														id: w.id,
+														title: w.title,
+													})}
 													disabled={
 														!picked && selection.items.size >= selectionLimit
 													}
@@ -175,7 +182,7 @@ export function WorkTable({
 											? duration(w.minutes) +
 												" × " +
 												money(w.price_minor) +
-												` ${currency}/ч`
+												` ${currency}/${t("ч")}`
 											: kindNames[w.kind] +
 												(w.minutes ? ` · ${duration(w.minutes)}` : "")}
 									</small>
@@ -183,14 +190,18 @@ export function WorkTable({
 								<td className="work-client">
 									<CompanyName name={w.client} />
 								</td>
-								<td className="work-payer">{w.payer}</td>
+								<td className="work-payer" data-label={t("Платит")}>
+									{w.payer}
+								</td>
 								<td className="amount">
 									{money(w.total_minor)} <span>{currency}</span>
 									{!compact &&
 										w.state === "done" &&
 										w.paid_minor > 0 &&
 										w.paid_minor !== w.total_minor && (
-											<small>Долг {money(w.total_minor - w.paid_minor)}</small>
+											<small>
+												{t("Долг")} {money(w.total_minor - w.paid_minor)}
+											</small>
 										)}
 								</td>
 								<td className="work-status">
@@ -222,8 +233,8 @@ function SearchBox({
 			<Search size={17} />
 			<input
 				type="search"
-				aria-label="Поиск"
-				placeholder="Поиск…"
+				aria-label={t("Поиск")}
+				placeholder={t("Поиск…")}
 				value={value}
 				maxLength={120}
 				onChange={(e) => set(e.target.value)}
@@ -261,7 +272,7 @@ export function CompanySelect({
 				.map((c) => (
 					<option value={c.id} key={c.id}>
 						{c.name}
-						{c.archived ? " (архив)" : ""}
+						{c.archived ? ` ${t("(архив)")}` : ""}
 					</option>
 				))}
 		</select>
@@ -270,11 +281,11 @@ export function CompanySelect({
 function KindFilter({ kind, set }: { kind?: Kind; set: (v?: Kind) => void }) {
 	return (
 		<select
-			aria-label="Тип работы"
+			aria-label={t("Тип работы")}
 			value={kind ?? ""}
 			onChange={(e) => set((e.target.value as Kind) || undefined)}
 		>
-			<option value="">Все типы</option>
+			<option value="">{t("Все типы")}</option>
 			{Object.entries(kindNames).map(([k, v]) => (
 				<option key={k} value={k}>
 					{v}
@@ -302,7 +313,7 @@ export function Works() {
 			<div className="tools">
 				<SearchBox value={search} set={setSearch} />
 				<select
-					aria-label="Период"
+					aria-label={t("Период")}
 					value={nav.all ? "all" : "month"}
 					onChange={(e) =>
 						change(
@@ -311,24 +322,24 @@ export function Works() {
 						)
 					}
 				>
-					<option value="month">За месяц</option>
-					<option value="all">Всё время</option>
+					<option value="month">{t("За месяц")}</option>
+					<option value="all">{t("Всё время")}</option>
 				</select>
 				<CompanySelect
 					value={f.client_id}
 					set={(client_id) => change({ client_id })}
-					placeholder="Все клиенты"
+					placeholder={t("Все клиенты")}
 					archived
 				/>
 				<CompanySelect
 					value={f.payer_id}
 					set={(payer_id) => change({ payer_id })}
-					placeholder="Все плательщики"
+					placeholder={t("Все плательщики")}
 					archived
 				/>
 				<KindFilter kind={f.kind} set={(kind) => change({ kind })} />
 				<select
-					aria-label="Статус"
+					aria-label={t("Статус")}
 					value={f.status || f.state || ""}
 					onChange={(e) => {
 						const v = e.target.value;
@@ -339,17 +350,17 @@ export function Works() {
 						);
 					}}
 				>
-					<option value="">Все статусы</option>
+					<option value="">{t("Все статусы")}</option>
 					{Object.entries(stages).map(([key, value]) => (
 						<option key={key} value={key}>
-							{key === "void" ? "Отменённые" : value}
+							{key === "void" ? t("Отменённые") : value}
 						</option>
 					))}
-					<option value="outstanding">К получению</option>
-					<option value="unpaid">Без оплаты</option>
-					<option value="partial">Частично</option>
-					<option value="overdue">Просрочено</option>
-					<option value="paid">Оплачено</option>
+					<option value="outstanding">{t("К получению")}</option>
+					<option value="unpaid">{t("Без оплаты")}</option>
+					<option value="partial">{t("Частично")}</option>
+					<option value="overdue">{t("Просрочено")}</option>
+					<option value="paid">{t("Оплачено")}</option>
 				</select>
 				<button
 					type="button"
@@ -359,11 +370,13 @@ export function Works() {
 						go("works");
 					}}
 				>
-					Сбросить
+					{t("Сбросить")}
 				</button>
 			</div>
 			{f.subscription_id && (
-				<p className="pad">Чеки по подписке № {f.subscription_id}</p>
+				<p className="pad">
+					{t("Чеки по подписке № {id}", { id: f.subscription_id })}
+				</p>
 			)}
 			{query === search.trim() && (
 				<WorkResults
@@ -454,13 +467,13 @@ export function Companies() {
 							setOffset(0);
 						}}
 					/>
-					Включая архив
+					{t("Включая архив")}
 				</label>
 			</div>
 			{!data.result ? (
 				<Loading error={data.error} />
 			) : !data.result.items.length ? (
-				<Empty>Нет компаний</Empty>
+				<Empty>{t("Нет компаний")}</Empty>
 			) : (
 				<>
 					<div className="scroll">
@@ -468,16 +481,16 @@ export function Companies() {
 							<thead>
 								<tr>
 									<TotalHeading
-										label="Компания"
-										total={`Всего ${data.result.total}`}
+										label={t("Компания")}
+										total={t("Всего {count}", { count: data.result.total })}
 									/>
-									<th>Контакт</th>
-									<th>Ставка за час</th>
+									<th>{t("Контакт")}</th>
+									<th>{t("Ставка за час")}</th>
 									<TotalHeading
-										label="Долг за всё время"
+										label={t("Долг за всё время")}
 										total={`${money(data.result.totals.outstanding_minor)} ${currency}`}
 									/>
-									{showActions && <th>Действия</th>}
+									{showActions && <th>{t("Действия")}</th>}
 								</tr>
 							</thead>
 							<tbody>
@@ -485,15 +498,15 @@ export function Companies() {
 									<tr key={c.id}>
 										<td>
 											<CompanyName name={c.name} />
-											{!!c.archived && <small>В архиве</small>}
+											{!!c.archived && <small>{t("В архиве")}</small>}
 										</td>
 										<td>{c.contact || "—"}</td>
-										<td>
+										<td data-label={t("Ставка за час")}>
 											{c.rate_minor
 												? `${money(c.rate_minor)} ${currency}`
 												: "—"}
 										</td>
-										<td>
+										<td data-label={t("Долг")}>
 											{!can("works.read") ? (
 												<span>
 													{money(c.outstanding_minor)} {currency}
@@ -525,14 +538,16 @@ export function Companies() {
 																go("reports", { company_id: c.id }, true)
 															}
 														>
-															<FileBarChart size={17} /> Отчёт
+															<FileBarChart size={17} /> {t("Отчёт")}
 														</button>
 													)}
 													{can("companies.write") && (
 														<button
 															className="icon"
 															type="button"
-															aria-label={`Изменить ${c.name}`}
+															aria-label={t("Изменить {name}", {
+																name: c.name,
+															})}
 															onClick={() => open({ type: "company", item: c })}
 														>
 															<SquarePen />
@@ -584,7 +599,7 @@ export function Subscriptions() {
 					}}
 				/>
 				<CompanySelect
-					placeholder="Все компании"
+					placeholder={t("Все компании")}
 					value={company}
 					set={(id) => {
 						setCompany(id);
@@ -593,17 +608,17 @@ export function Subscriptions() {
 					archived
 				/>
 				<select
-					aria-label="Статус подписки"
+					aria-label={t("Статус подписки")}
 					value={filter}
 					onChange={(e) => changeFilter(e.target.value)}
 				>
-					<option value="">Все подписки</option>
-					<option value="active">Действуют</option>
-					<option value="7">Истекают за 7 дней</option>
-					<option value="30">Истекают за 30 дней</option>
-					<option value="planned">Запланированы</option>
-					<option value="paused">На паузе</option>
-					<option value="ended">Завершены</option>
+					<option value="">{t("Все подписки")}</option>
+					<option value="active">{t("Действуют")}</option>
+					<option value="7">{t("Истекают за 7 дней")}</option>
+					<option value="30">{t("Истекают за 30 дней")}</option>
+					<option value="planned">{t("Запланированы")}</option>
+					<option value="paused">{t("На паузе")}</option>
+					<option value="ended">{t("Завершены")}</option>
 				</select>
 			</div>
 			<LicenseSummary
@@ -615,7 +630,7 @@ export function Subscriptions() {
 			{!data.result ? (
 				<Loading error={data.error} />
 			) : !data.result.items.length ? (
-				<Empty>Нет подписок</Empty>
+				<Empty>{t("Нет подписок")}</Empty>
 			) : (
 				<>
 					<LicenseTable items={data.result.items} totals={data.result.totals} />
@@ -629,7 +644,7 @@ export function UndoPayment({ payment: p }: { payment: Payment }) {
 	const { refresh, can } = useStore();
 	const { run, busy, error } = useMutation();
 	const [ask, set] = useState(false);
-	if (p.reversed) return <small>Отменена</small>;
+	if (p.reversed) return <small>{t("Отменена")}</small>;
 	if (!can("payments.reverse")) return null;
 	return (
 		<div>
@@ -643,23 +658,23 @@ export function UndoPayment({ payment: p }: { payment: Payment }) {
 							run(async (save) => {
 								await save("reverse_payment", { payment_id: p.id });
 								set(false);
-								refresh("Оплата отменена");
+								refresh(t("Оплата отменена"));
 							})
 						}
 					>
 						<Check size={16} />
-						Подтвердить отмену
+						{t("Подтвердить отмену")}
 					</button>
 					<button className="link" type="button" onClick={() => set(false)}>
-						Назад
+						{t("Назад")}
 					</button>
 				</div>
 			) : (
 				<button
 					className="icon"
 					type="button"
-					aria-label="Отменить оплату"
-					title="Отменить оплату"
+					aria-label={t("Отменить оплату")}
+					title={t("Отменить оплату")}
 					onClick={() => set(true)}
 				>
 					<RotateCcw size={17} />
@@ -705,7 +720,7 @@ export function Payments() {
 						setPayer(v);
 						setOffset(0);
 					}}
-					placeholder="Все плательщики"
+					placeholder={t("Все плательщики")}
 					archived
 				/>
 				<label className="check">
@@ -717,7 +732,7 @@ export function Payments() {
 							setOffset(0);
 						}}
 					/>
-					Включая отменённые
+					{t("Включая отменённые")}
 				</label>
 				<button
 					className="link"
@@ -725,13 +740,13 @@ export function Payments() {
 					onClick={() => go("works", { status: "outstanding" }, true)}
 				>
 					<CircleDollarSign size={18} />
-					Неоплаченные чеки
+					{t("Неоплаченные чеки")}
 				</button>
 			</div>
 			{!data.result ? (
 				<Loading error={data.error} />
 			) : !data.result.items.length ? (
-				<Empty>Поступлений нет</Empty>
+				<Empty>{t("Поступлений нет")}</Empty>
 			) : (
 				<>
 					<div className="scroll">
@@ -739,18 +754,20 @@ export function Payments() {
 							<thead>
 								<tr>
 									<TotalHeading
-										label="Дата оплаты"
-										total={`Записей · ${data.result.total}`}
+										label={t("Дата оплаты")}
+										total={t("Записей · {count}", { count: data.result.total })}
 									/>
-									<th>Плательщик</th>
-									<th>Чек</th>
+									<th>{t("Плательщик")}</th>
+									<th>{t("Чек")}</th>
 									<TotalHeading
-										label={reversed ? "Без отменённых" : "Поступило"}
+										label={reversed ? t("Без отменённых") : t("Поступило")}
 										total={`${money(data.result.totals.total_minor)} ${currency}`}
-										hint="Поступило по текущим фильтрам на всех страницах, без отменённых оплат"
+										hint={t(
+											"Поступило по текущим фильтрам на всех страницах, без отменённых оплат",
+										)}
 									/>
-									<th>Комментарий</th>
-									<th>Отмена</th>
+									<th>{t("Комментарий")}</th>
+									<th>{t("Отмена")}</th>
 								</tr>
 							</thead>
 							<tbody>
@@ -769,7 +786,8 @@ export function Payments() {
 												{p.title}
 											</button>
 											<small>
-												№ {p.work_id} · {fullDate(p.work_date)}
+												{t("№ {id}", { id: p.work_id })} ·{" "}
+												{fullDate(p.work_date)}
 											</small>
 										</td>
 										<td>

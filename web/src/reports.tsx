@@ -17,16 +17,19 @@ import {
 	useQuery,
 	useStore,
 } from "./core";
+import { language } from "./i18n";
+import { t } from "./reportMessages";
 import { Statements } from "./statements";
 import { CompanySelect } from "./worklist";
 
 async function download(filters: Filter) {
+	const options = { ...filters, language };
 	let offset: number | null = 0;
 	const chunks = ["\uFEFF"];
 	do {
 		const chunk: { csv: string; next_offset: number | null } = await api(
 			"export_csv",
-			{ ...filters, offset },
+			{ ...options, offset },
 		);
 		chunks.push(chunk.csv);
 		offset = chunk.next_offset;
@@ -50,13 +53,13 @@ const groupNames = {
 	payers: "По плательщикам",
 	kinds: "По типам",
 	aging: "Сроки долга",
-};
+} as const;
 type Grouping = keyof typeof groupNames;
 const roleNames = {
 	company_id: "В любой роли",
 	client_id: "Клиент",
 	payer_id: "Плательщик",
-};
+} as const;
 type Role = keyof typeof roleNames;
 function groupLabel(row: Group, group: Grouping) {
 	return group === "months"
@@ -71,7 +74,9 @@ function ReportRow({ row, by }: { row: Group; by: Grouping }) {
 	return (
 		<tr>
 			<td>
-				{row.key === "total" ? `Всего, ${currency}` : groupLabel(row, by)}
+				{row.key === "total"
+					? t("Всего, {currency}", { currency })
+					: groupLabel(row, by)}
 			</td>
 			<td>{row.count}</td>
 			<td>{duration(row.minutes)}</td>
@@ -94,19 +99,19 @@ function AgingTable({ items }: { items: Aging[] }) {
 		"days_61_plus_minor",
 		"outstanding_minor",
 	] as const;
-	if (!items.length) return <Empty>Задолженности за период нет</Empty>;
+	if (!items.length) return <Empty>{t("Задолженности за период нет")}</Empty>;
 	return (
 		<div className="scroll">
 			<table>
 				<thead>
 					<tr>
-						<th>Плательщик</th>
-						<th>Без просрочки</th>
-						<th>1–7 дней</th>
-						<th>8–30 дней</th>
-						<th>31–60 дней</th>
-						<th>61+ дней</th>
-						<th>Остаток</th>
+						<th>{t("Плательщик")}</th>
+						<th>{t("Без просрочки")}</th>
+						<th>{t("1–7 дней")}</th>
+						<th>{t("8–30 дней")}</th>
+						<th>{t("31–60 дней")}</th>
+						<th>{t("61+ дней")}</th>
+						<th>{t("Остаток")}</th>
 					</tr>
 				</thead>
 				<tbody>
@@ -121,7 +126,7 @@ function AgingTable({ items }: { items: Aging[] }) {
 				</tbody>
 				<tfoot>
 					<tr>
-						<td>Всего, {currency}</td>
+						<td>{t("Всего, {currency}", { currency })}</td>
 						{buckets.map((key) => (
 							<td key={key}>
 								{money(items.reduce((sum, row) => sum + row[key], 0))}
@@ -186,20 +191,22 @@ export function Reports() {
 		<section className="panel reports">
 			<div className="tools">
 				<select
-					aria-label="За период"
+					aria-label={t("За период")}
 					value={period}
 					onChange={(e) => setPeriod(e.target.value)}
 				>
-					<option value="month">За месяц</option>
-					<option value="year">За {month.slice(0, 4)} год</option>
-					<option value="all">Всё время</option>
-					<option value="range">Свой период</option>
+					<option value="month">{t("За месяц")}</option>
+					<option value="year">
+						{t("За {year} год", { year: month.slice(0, 4) })}
+					</option>
+					<option value="all">{t("Всё время")}</option>
+					<option value="range">{t("Свой период")}</option>
 				</select>
 				{period === "range" && (
 					<>
 						<input
 							type="month"
-							aria-label="С месяца"
+							aria-label={t("С месяца")}
 							min="2000-01"
 							max={to}
 							value={from}
@@ -207,7 +214,7 @@ export function Reports() {
 						/>
 						<input
 							type="month"
-							aria-label="По месяц"
+							aria-label={t("По месяц")}
 							min={from}
 							max="2099-12"
 							value={to}
@@ -218,17 +225,17 @@ export function Reports() {
 				<CompanySelect
 					value={company}
 					set={setCompany}
-					placeholder="Все компании"
+					placeholder={t("Все компании")}
 					archived
 				/>
 				<select
-					aria-label="Роль компании"
+					aria-label={t("Роль компании")}
 					value={role}
 					onChange={(e) => setRole(e.target.value as Role)}
 				>
 					{Object.entries(roleNames).map(([key, name]) => (
 						<option key={key} value={key}>
-							{name}
+							{t(name)}
 						</option>
 					))}
 				</select>
@@ -238,7 +245,7 @@ export function Reports() {
 					onClick={() => setStatement(true)}
 				>
 					<FileCheck2 size={16} />
-					Акт сверки
+					{t("Акт сверки")}
 				</button>
 				{can("reports.export") && (
 					<button
@@ -248,14 +255,14 @@ export function Reports() {
 						onClick={() => run(() => download(filters))}
 					>
 						<Download size={16} />
-						{busy ? "Выгрузка…" : "Чеки CSV"}
+						{t(busy ? "Выгрузка…" : "Чеки CSV")}
 					</button>
 				)}
 				<button
 					type="button"
 					className="icon"
-					aria-label="Печать отчёта"
-					title="Печать или PDF"
+					aria-label={t("Печать отчёта")}
+					title={t("Печать или PDF")}
 					onClick={() => window.print()}
 				>
 					<Printer />
@@ -269,24 +276,24 @@ export function Reports() {
 					<div className="pad">
 						<h2>
 							{period === "all"
-								? "За всё время"
+								? t("За всё время")
 								: period === "month"
 									? monthLabel(month)
 									: period === "year"
-										? `${month.slice(0, 4)} год`
+										? t("{year} год", { year: month.slice(0, 4) })
 										: `${monthLabel(from)} — ${monthLabel(to)}`}{" "}
 							·{" "}
 							{company
 								? companies.find((c) => c.id === company)?.name +
 									" (" +
-									roleNames[role].toLowerCase() +
+									t(roleNames[role]).toLowerCase() +
 									")"
-								: "Все компании"}
+								: t("Все компании")}
 						</h2>
 						<div className="report-metrics">
 							{values.map(([key, n]) => (
 								<div key={key}>
-									{key}
+									{t(key)}
 									<strong>
 										{money(n)} {currency}
 									</strong>
@@ -294,9 +301,9 @@ export function Reports() {
 							))}
 						</div>
 						<p className="hint">
-							Начисления и остатки относятся к дате выполнения работы.
-							Поступления учитываются по дате оплаты, включая платежи за старые
-							чеки.
+							{t(
+								"Начисления и остатки относятся к дате выполнения работы. Поступления учитываются по дате оплаты, включая платежи за старые чеки.",
+							)}
 						</p>
 						<div className="segments">
 							{(Object.keys(groupNames) as Grouping[]).map((key) => (
@@ -306,7 +313,7 @@ export function Reports() {
 									aria-pressed={by === key}
 									onClick={() => setBy(key)}
 								>
-									{groupNames[key]}
+									{t(groupNames[key])}
 								</button>
 							))}
 						</div>
@@ -314,20 +321,20 @@ export function Reports() {
 					{by === "aging" && data.result ? (
 						<AgingTable items={data.result.aging} />
 					) : !rows.length ? (
-						<Empty>Нет выполненных работ за период</Empty>
+						<Empty>{t("Нет выполненных работ за период")}</Empty>
 					) : (
 						<div className="scroll">
 							<table>
 								<thead>
 									<tr>
-										<th>{groupNames[by]}</th>
-										<th>Чеков</th>
-										<th>Время</th>
-										<th>Начислено</th>
-										<th>Оплачено</th>
-										<th>Остаток</th>
-										<th>Просрочено</th>
-										{by === "months" && <th>Поступило</th>}
+										<th>{t(groupNames[by])}</th>
+										<th>{t("Чеков")}</th>
+										<th>{t("Время")}</th>
+										<th>{t("Начислено")}</th>
+										<th>{t("Оплачено")}</th>
+										<th>{t("Остаток")}</th>
+										<th>{t("Просрочено")}</th>
+										{by === "months" && <th>{t("Поступило")}</th>}
 									</tr>
 								</thead>
 								<tbody>

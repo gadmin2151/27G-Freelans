@@ -1,3 +1,4 @@
+import { t } from "./workMessages";
 import "./totals.css";
 
 export function TotalHeading({
@@ -5,7 +6,7 @@ export function TotalHeading({
 	total,
 	prefix,
 	right,
-	hint = "По всем страницам с текущими фильтрами",
+	hint = t("По всем страницам с текущими фильтрами"),
 }: {
 	label: string;
 	total?: string;

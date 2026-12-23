@@ -12,6 +12,8 @@ Note = Annotated[str, Field(max_length=2000)]
 Kind = Literal["hourly", "fixed", "monthly"]
 State = Literal["planned", "active", "done", "void"]
 LicenseStatus = Literal["planned", "active", "paused", "ended"]
+Language = Literal["ru", "ro", "en"]
+LanguagePreference = Literal["auto", Language]
 
 
 class Input(BaseModel):
@@ -246,6 +248,7 @@ class Detail(Input):
 
 class Export(Period):
     offset: int = Field(default=0, strict=True, ge=0, le=10_000_000)
+    language: Language | None = None
 
 
 Permission = Literal[
@@ -315,7 +318,18 @@ class GetSettings(Input):
 
 class SaveSettings(Mutation):
     version: Id
-    currency: Currency
+    currency: Currency | None = None
     confirm_relabel: StrictBool = Field(
-        description="Confirm all current amounts keep the same numeric values, with no currency conversion."
+        default=False,
+        description="Confirm all current amounts keep the same numeric values, with no currency conversion.",
     )
+    language: LanguagePreference | None = Field(
+        default=None,
+        description="Global interface language. Use auto to follow each device's language.",
+    )
+
+    @model_validator(mode="after")
+    def require_setting(self) -> Self:
+        if self.currency is None and self.language is None:
+            raise ValueError("Укажите язык или валюту")
+        return self

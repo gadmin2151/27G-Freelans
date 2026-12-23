@@ -16,6 +16,7 @@ import {
 	UserRound,
 } from "lucide-react";
 import { type FormEvent, useState } from "react";
+import { t } from "./accessMessages";
 import {
 	api,
 	Dialog,
@@ -64,16 +65,16 @@ export function Password({
 					autoComplete={current ? "current-password" : "new-password"}
 					placeholder={
 						current
-							? "Введите пароль"
+							? t("Введите пароль")
 							: confirm
-								? "Ещё раз"
-								: "Минимум 12 символов"
+								? t("Ещё раз")
+								: t("Минимум 12 символов")
 					}
 				/>
 				<button
 					type="button"
 					className="icon"
-					aria-label={show ? "Скрыть пароль" : "Показать пароль"}
+					aria-label={show ? t("Скрыть пароль") : t("Показать пароль")}
 					aria-pressed={show}
 					onClick={() => toggle(!show)}
 				>
@@ -85,14 +86,15 @@ export function Password({
 }
 function newPassword(data: FormData) {
 	const password = String(data.get("password"));
-	if (password !== data.get("confirm")) throw new Error("Пароли не совпадают");
+	if (password !== data.get("confirm"))
+		throw new Error(t("Пароли не совпадают"));
 	return password;
 }
 function NewPassword() {
 	return (
 		<>
-			<Password label="Новый пароль" />
-			<Password label="Повторите пароль" confirm />
+			<Password label={t("Новый пароль")} />
+			<Password label={t("Повторите пароль")} confirm />
 		</>
 	);
 }
@@ -159,25 +161,26 @@ export function SignIn({
 						/>
 						<div>
 							<strong>27G Freelance</strong>
-							<span>Учёт работ и оплат</span>
+							<span>{t("Учёт работ и оплат")}</span>
 						</div>
 					</div>
 					<form className="signin" onSubmit={submit} key={action}>
 						<h1>
 							{action === "setup"
-								? "Первый вход"
+								? t("Первый вход")
 								: activate
-									? "Активация доступа"
-									: "Вход в систему"}
+									? t("Активация доступа")
+									: t("Вход в систему")}
 						</h1>
 						{action === "setup" ? (
 							<>
 								<p>
-									Установите пароль для администратора <strong>gadmin</strong>.
-									Ключ владельца нужен только при настройке.
+									{t("Установите пароль для администратора")}{" "}
+									<strong>gadmin</strong>.{" "}
+									{t("Ключ владельца нужен только при настройке.")}
 								</p>
 								<div className="field">
-									<label htmlFor="owner">Ключ владельца</label>
+									<label htmlFor="owner">{t("Ключ владельца")}</label>
 									<div className="input-wrap">
 										<input
 											id="owner"
@@ -185,13 +188,13 @@ export function SignIn({
 											required
 											autoComplete="off"
 											value={key}
-											placeholder="Вставьте ключ или выберите файл"
+											placeholder={t("Вставьте ключ или выберите файл")}
 											onChange={(e) => setKey(e.target.value)}
 										/>
-										<label className="upload" title="Выбрать файл ключа">
+										<label className="upload" title={t("Выбрать файл ключа")}>
 											<FileKey2 size={18} />
 											<input
-												aria-label="Выбрать файл ключа"
+												aria-label={t("Выбрать файл ключа")}
 												type="file"
 												disabled={busy}
 												onChange={(e) => {
@@ -199,10 +202,12 @@ export function SignIn({
 													if (f)
 														run(async () => {
 															if (f.size > 512)
-																throw new Error("Выберите файл worktask.token");
+																throw new Error(
+																	t("Выберите файл worktask.token"),
+																);
 															const value = (await f.text()).trim();
 															if (!/^[a-f0-9]{64}$/.test(value))
-																throw new Error("Проверьте формат ключа");
+																throw new Error(t("Проверьте формат ключа"));
 															setKey(value);
 														});
 												}}
@@ -210,7 +215,7 @@ export function SignIn({
 										</label>
 									</div>
 									<small>
-										Файл в проекте <code>.secrets/worktask.token</code>
+										{t("Файл в проекте")} <code>.secrets/worktask.token</code>
 									</small>
 								</div>
 								<NewPassword />
@@ -218,26 +223,28 @@ export function SignIn({
 						) : activate ? (
 							<>
 								<p>
-									Введите одноразовый код от администратора и задайте пароль.
+									{t(
+										"Введите одноразовый код от администратора и задайте пароль.",
+									)}
 								</p>
 								<label>
-									Код активации
+									{t("Код активации")}
 									<input
 										name="code"
 										onChange={() => requireCode(false)}
 										required
 										type="password"
 										autoComplete="one-time-code"
-										placeholder="Код действует 24 часа"
+										placeholder={t("Код действует 24 часа")}
 									/>
 								</label>
 								<NewPassword />
 							</>
 						) : (
 							<>
-								<p>Введите данные своей учётной записи.</p>
+								<p>{t("Введите данные своей учётной записи.")}</p>
 								<div className="field">
-									<label htmlFor="login">Логин</label>
+									<label htmlFor="login">{t("Логин")}</label>
 									<div className="input-wrap">
 										<UserRound className="input-icon" size={18} aria-hidden />
 										<input
@@ -249,23 +256,23 @@ export function SignIn({
 											required
 											maxLength={40}
 											autoComplete="username"
-											placeholder="Введите логин"
+											placeholder={t("Введите логин")}
 										/>
 									</div>
 								</div>
-								<Password current label="Пароль" />
+								<Password current label={t("Пароль")} />
 							</>
 						)}
 						{challenge && <FactorCode focusOnChallenge />}
 						<Warning error={error} />
 						<button type="submit" disabled={busy} className="primary">
 							{busy
-								? "Подождите…"
+								? t("Подождите…")
 								: action === "login"
-									? "Войти"
+									? t("Войти")
 									: activate
-										? "Активировать"
-										: "Установить пароль и войти"}
+										? t("Активировать")
+										: t("Установить пароль и войти")}
 							<ArrowRight size={17} />
 						</button>
 					</form>
@@ -280,7 +287,7 @@ export function SignIn({
 							}}
 						>
 							{!activate && <KeyRound size={16} aria-hidden />}
-							{activate ? "Вернуться ко входу" : "Ввести код активации"}
+							{activate ? t("Вернуться ко входу") : t("Ввести код активации")}
 						</button>
 					)}
 				</div>
@@ -309,19 +316,19 @@ export function Profile() {
 				otp: data.get("otp"),
 			});
 			open(null);
-			refresh("Пароль сохранён");
+			refresh(t("Пароль сохранён"));
 		});
 	}
 	if (security) return <TwoFactor back={() => setSecurity(false)} />;
 	return (
-		<Dialog title="Моя учётная запись" close={() => open(null)}>
+		<Dialog title={t("Моя учётная запись")} close={() => open(null)}>
 			<div className="details">
 				<h3>
 					{user.name} · {user.login}
 				</h3>
 				{change ? (
 					<form className="form profile-form" onSubmit={submit}>
-						<Password current label="Текущий пароль" />
+						<Password current label={t("Текущий пароль")} />
 						<NewPassword />
 						{user.has_2fa && <FactorCode />}
 						<Warning error={error} />
@@ -331,10 +338,10 @@ export function Profile() {
 								className="secondary"
 								onClick={() => setChange(false)}
 							>
-								Отмена
+								{t("Отмена")}
 							</button>
 							<button disabled={busy} type="submit" className="primary">
-								Сохранить пароль
+								{t("Сохранить пароль")}
 							</button>
 						</div>
 					</form>
@@ -342,9 +349,11 @@ export function Profile() {
 					<>
 						<p className="hint">
 							{user.admin
-								? "Администратор. Полный доступ к учёту и управлению пользователями."
+								? t(
+										"Администратор. Полный доступ к учёту и управлению пользователями.",
+									)
 								: user.permissions.map((p) => rights[p]).join(" · ") ||
-									"Прав пока нет. Обратитесь к администратору."}
+									t("Прав пока нет. Обратитесь к администратору.")}
 						</p>
 						<button
 							type="button"
@@ -352,8 +361,8 @@ export function Profile() {
 							onClick={() => setSecurity(true)}
 						>
 							<ShieldCheck size={20} />
-							<span>Двухфакторная защита</span>
-							<strong>{user.has_2fa ? "Включена" : "Включить"}</strong>
+							<span>{t("Двухфакторная защита")}</span>
+							<strong>{user.has_2fa ? t("Включена") : t("Включить")}</strong>
 						</button>
 						<Warning error={error} />
 						<div className="footer">
@@ -363,7 +372,7 @@ export function Profile() {
 								onClick={() => setChange(true)}
 							>
 								<KeyRound size={16} />
-								Изменить пароль
+								{t("Изменить пароль")}
 							</button>
 							<button
 								type="button"
@@ -372,7 +381,7 @@ export function Profile() {
 								onClick={() => run(logout)}
 							>
 								<LogOut size={17} />
-								Выйти
+								{t("Выйти")}
 							</button>
 						</div>
 					</>
@@ -382,10 +391,16 @@ export function Profile() {
 	);
 }
 
+export type SecretItem = {
+	type: "secret";
+	kind: "activation" | "token";
+	login: string;
+	value: string;
+};
 type Action =
 	| { type: "edit"; item?: User }
 	| { type: "key"; item: User }
-	| { type: "secret"; login: string; title: string; value: string }
+	| SecretItem
 	| null;
 type ActionProps = { set: (s: Action) => void };
 const keys = Object.keys(rights) as Right[];
@@ -424,7 +439,7 @@ export function Permissions({
 	}
 	return (
 		<fieldset className="rights wide">
-			<legend>Права доступа</legend>
+			<legend>{t("Права доступа")}</legend>
 			{available.map((k) => (
 				<label className="check" key={k}>
 					<input
@@ -464,13 +479,13 @@ function UserEditor({ item, set }: ActionProps & { item?: User }) {
 					reset_password: active && reset,
 				},
 			);
-			refresh("Пользователь сохранён");
+			refresh(t("Пользователь сохранён"));
 			set(
 				data.activation_code
 					? {
 							type: "secret",
 							login: data.user.login,
-							title: "Код активации",
+							kind: "activation",
 							value: data.activation_code,
 						}
 					: null,
@@ -479,30 +494,32 @@ function UserEditor({ item, set }: ActionProps & { item?: User }) {
 	}
 	return (
 		<Dialog
-			title={item ? "Изменить пользователя" : "Новый пользователь"}
+			title={item ? t("Изменить пользователя") : t("Новый пользователь")}
 			close={() => set(null)}
 		>
 			<form className="form" onSubmit={submit}>
 				<label>
-					Логин
+					{t("Логин")}
 					<input
 						name="login"
 						required
 						autoComplete="off"
 						pattern="[A-Za-z0-9][A-Za-z0-9._\-]{2,39}"
-						title="3–40 знаков, латиница, цифры, точка, дефис и подчёркивание"
+						title={t(
+							"3–40 знаков, латиница, цифры, точка, дефис и подчёркивание",
+						)}
 						defaultValue={item?.login}
-						placeholder="username"
+						placeholder={t("username")}
 					/>
 				</label>
 				<label>
-					Имя
+					{t("Имя")}
 					<input
 						name="name"
 						required
 						maxLength={100}
 						defaultValue={item?.name}
-						placeholder="Имя сотрудника"
+						placeholder={t("Имя сотрудника")}
 					/>
 				</label>
 				<label className="check">
@@ -514,7 +531,7 @@ function UserEditor({ item, set }: ActionProps & { item?: User }) {
 							if (!e.target.checked) allow(["companies.read", "works.read"]);
 						}}
 					/>
-					Администратор
+					{t("Администратор")}
 				</label>
 				{item && (
 					<label className="check">
@@ -523,12 +540,14 @@ function UserEditor({ item, set }: ActionProps & { item?: User }) {
 							checked={active}
 							onChange={(e) => setActive(e.target.checked)}
 						/>
-						Доступ включён
+						{t("Доступ включён")}
 					</label>
 				)}
 				{admin ? (
 					<p className="note wide">
-						Полный доступ, включая управление пользователями и их токенами.
+						{t(
+							"Полный доступ, включая управление пользователями и их токенами.",
+						)}
 					</p>
 				) : (
 					<Permissions allowed={allowed} allow={allow} />
@@ -540,27 +559,31 @@ function UserEditor({ item, set }: ActionProps & { item?: User }) {
 							checked={reset}
 							onChange={(e) => setReset(e.target.checked)}
 						/>
-						Сбросить пароль и выдать новый код
+						{t("Сбросить пароль и выдать новый код")}
 					</label>
 				)}
 				<p className="hint wide">
 					{!active || reset
-						? "Сеансы завершатся, ключи будут отозваны. Защита 2FA сохранится."
+						? t(
+								"Сеансы завершатся, ключи будут отозваны. Защита 2FA сохранится.",
+							)
 						: !item?.has_password
-							? "После сохранения появится одноразовый код для установки пароля."
-							: "После изменения доступа сотруднику нужно войти заново."}
+							? t(
+									"После сохранения появится одноразовый код для установки пароля.",
+								)
+							: t("После изменения доступа сотруднику нужно войти заново.")}
 				</p>
 				<Warning error={error} />
 				<div className="footer wide">
 					<button type="button" className="secondary" onClick={() => set(null)}>
-						Отмена
+						{t("Отмена")}
 					</button>
 					<button className="primary" type="submit" disabled={busy}>
 						{!active
-							? "Отключить доступ"
+							? t("Отключить доступ")
 							: reset
-								? "Сбросить пароль"
-								: "Сохранить"}
+								? t("Сбросить пароль")
+								: t("Сохранить")}
 					</button>
 				</div>
 			</form>
@@ -578,20 +601,24 @@ function KeyEditor({ item, set }: ActionProps & { item: User }) {
 				version: item.version,
 				revoke: true,
 			});
-			refresh("Бессрочный ключ отозван");
+			refresh(t("Бессрочный ключ отозван"));
 			set(null);
 		});
 	}
 	return (
-		<Dialog title="Ключи подключения" close={() => set(null)}>
+		<Dialog title={t("Ключи подключения")} close={() => set(null)}>
 			<div className="details">
 				<h3>
 					{item.name} · {item.login}
 				</h3>
 				<p>
 					{item.has_token
-						? "У пользователя есть бессрочный ключ со всеми его правами. После отзыва подключения с этим ключом перестанут работать."
-						: "Управление ключами со сроком действия и отдельными правами доступно в разделе «API и MCP»."}
+						? t(
+								"У пользователя есть бессрочный ключ со всеми его правами. После отзыва подключения с этим ключом перестанут работать.",
+							)
+						: t(
+								"Управление ключами со сроком действия и отдельными правами доступно в разделе «API и MCP».",
+							)}
 				</p>
 				<Warning error={error} />
 				<div className="footer">
@@ -602,7 +629,7 @@ function KeyEditor({ item, set }: ActionProps & { item: User }) {
 							disabled={busy}
 							onClick={revoke}
 						>
-							Отозвать бессрочный
+							{t("Отозвать бессрочный")}
 						</button>
 					)}
 					<button
@@ -611,7 +638,7 @@ function KeyEditor({ item, set }: ActionProps & { item: User }) {
 						disabled={busy}
 						onClick={() => go("connect", { user_id: item.id })}
 					>
-						Перейти к выпуску
+						{t("Перейти к выпуску")}
 					</button>
 				</div>
 			</div>
@@ -623,26 +650,31 @@ export function Secret({
 	set,
 }: {
 	set: (s: null) => void;
-	item: Extract<Action, { type: "secret" }>;
+	item: SecretItem;
 }) {
 	const [copied, copy] = useState(false);
 	const { error, run } = useMutation();
+	const title =
+		item.kind === "activation" ? t("Код активации") : t("Токен подключения");
 	return (
-		<Dialog title={item.title} close={() => set(null)}>
+		<Dialog title={title} close={() => set(null)}>
 			<div className="details">
 				<p>
-					Логин <strong>{item.login}</strong>. Значение показывается только
-					сейчас. Передайте его по защищённому каналу.
+					{t("Логин")} <strong>{item.login}</strong>.{" "}
+					{t(
+						"Значение показывается только сейчас. Передайте его по защищённому каналу.",
+					)}
 				</p>
-				{item.title === "Код активации" && (
+				{item.kind === "activation" && (
 					<p className="hint">
-						Срок действия 24 часа. На странице входа выберите «Ввести код
-						активации».
+						{t(
+							"Срок действия 24 часа. На странице входа выберите «Ввести код активации».",
+						)}
 					</p>
 				)}
 				<input
 					readOnly
-					aria-label={item.title}
+					aria-label={title}
 					value={item.value}
 					onFocus={(e) => e.target.select()}
 				/>
@@ -659,10 +691,10 @@ export function Secret({
 						}
 					>
 						{copied ? <Check size={17} /> : <Copy size={17} />}
-						{copied ? "Скопировано" : "Скопировать"}
+						{copied ? t("Скопировано") : t("Скопировать")}
 					</button>
 					<button className="primary" type="button" onClick={() => set(null)}>
-						Готово
+						{t("Готово")}
 					</button>
 				</div>
 			</div>
@@ -687,8 +719,8 @@ export function Users() {
 					<input
 						type="search"
 						maxLength={120}
-						placeholder="Имя или логин"
-						aria-label="Поиск"
+						placeholder={t("Имя или логин")}
+						aria-label={t("Поиск")}
 						value={search}
 						onChange={(e) => {
 							setSearch(e.target.value);
@@ -702,24 +734,24 @@ export function Users() {
 					onClick={() => set({ type: "edit" })}
 				>
 					<Plus size={18} />
-					Новый пользователь
+					{t("Новый пользователь")}
 				</button>
 			</div>
 			{!result ? (
 				<Loading error={error} />
 			) : result.items.length === 0 ? (
-				<Empty>Пользователи не найдены</Empty>
+				<Empty>{t("Пользователи не найдены")}</Empty>
 			) : (
 				<>
 					<div className="scroll">
 						<table>
 							<thead>
 								<tr>
-									<th>Пользователь</th>
-									<th>Доступ</th>
-									<th>Статус</th>
-									<th>Бессрочный ключ</th>
-									<th>Действия</th>
+									<th>{t("Пользователь")}</th>
+									<th>{t("Доступ")}</th>
+									<th>{t("Статус")}</th>
+									<th>{t("Бессрочный ключ")}</th>
+									<th>{t("Действия")}</th>
 								</tr>
 							</thead>
 							<tbody>
@@ -736,15 +768,18 @@ export function Users() {
 													<strong>{u.name}</strong>
 													<small>
 														{u.login}
-														{u.id === session.user.id ? " · Вы" : ""}
+														{u.id === session.user.id && ` · ${t("Вы")}`}
 													</small>
 												</div>
 											</div>
 										</td>
 										<td>
 											{u.admin
-												? "Администратор"
-												: `${u.permissions.length} из ${keys.length} прав`}
+												? t("Администратор")
+												: t("{count} из {total} прав", {
+														count: u.permissions.length,
+														total: keys.length,
+													})}
 										</td>
 										<td>
 											<span
@@ -759,27 +794,31 @@ export function Users() {
 											>
 												<i />
 												{!u.active
-													? "Отключён"
+													? t("Отключён")
 													: u.has_password
-														? "Активен"
-														: "Ожидает входа"}
+														? t("Активен")
+														: t("Ожидает входа")}
 											</span>
 										</td>
 										<td>
-											{u.id === 1 ? "Владелец" : u.has_token ? "Выдан" : "—"}
+											{u.id === 1
+												? t("Владелец")
+												: u.has_token
+													? t("Выдан")
+													: "—"}
 										</td>
 										<td>
 											{u.id === 1 || u.id === session.user.id ? (
 												<span className="hint">
-													{u.id === 1 ? "Владелец" : "Ваш профиль"}
+													{u.id === 1 ? t("Владелец") : t("Ваш профиль")}
 												</span>
 											) : (
 												<div className="actions">
 													<button
 														type="button"
 														className="icon"
-														aria-label={`Права ${u.login}`}
-														title="Права и пароль"
+														aria-label={t("Права {login}", { login: u.login })}
+														title={t("Права и пароль")}
 														onClick={() => set({ type: "edit", item: u })}
 													>
 														<SquarePen />
@@ -788,8 +827,8 @@ export function Users() {
 														<button
 															type="button"
 															className="icon"
-															aria-label={`Ключ ${u.login}`}
-															title="Управление токеном"
+															aria-label={t("Ключ {login}", { login: u.login })}
+															title={t("Управление токеном")}
 															onClick={() => set({ type: "key", item: u })}
 														>
 															<KeyRound />

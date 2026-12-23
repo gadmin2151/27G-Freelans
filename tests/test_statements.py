@@ -1,6 +1,9 @@
+import csv
 from base64 import b64decode
 from datetime import date
+from io import StringIO
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 from pydantic import ValidationError
@@ -9,6 +12,7 @@ from app import statements
 from app.auth import Principal, account
 from app.db import Problem, connection, initialize
 from app.service import Result, execute, operations
+from app.statement_pdf import StatementPage
 
 TODAY = date(2027, 2, 1)
 DEC = {"payer_id": 2, "from_date": "2026-12-01", "to_date": "2026-12-31"}
@@ -132,8 +136,21 @@ def test_issue_snapshot_revision_and_pdf(ledger: Path) -> None:
     )
     ru = command(ledger, "statement_pdf", id=first["id"])
     ro = command(ledger, "statement_pdf", id=first["id"], language="ro")
-    assert ru != ro
-    for document in (ru, ro):
+    with patch.object(
+        StatementPage, "text", autospec=True, side_effect=StatementPage.text
+    ) as draw:
+        en = command(ledger, "statement_pdf", id=first["id"], language="en")
+    labels = {call.args[3] for call in draw.call_args_list}
+    assert {
+        "Reconciliation statement",
+        "Opening balance",
+        "1,250.00",
+        "01/01/2027 – 31/01/2027   /   MDL",
+        "1,000.00 MDL",
+    } <= labels
+    assert en["filename"].endswith("-en.pdf")
+    assert len({doc["pdf_base64"] for doc in (ru, ro, en)}) == 3
+    for document in (ru, ro, en):
         pdf = b64decode(document["pdf_base64"], validate=True)
         assert pdf.startswith(b"%PDF") and pdf.rstrip().endswith(b"%%EOF")
         assert b"DejaVuSans" in pdf and b"/Image" in pdf
@@ -156,6 +173,69 @@ def test_issue_snapshot_revision_and_pdf(ledger: Path) -> None:
         "items"
     ] == [first]
     assert command(ledger, "list_statements", payer_id=3)["total"] == 0
+
+
+@pytest.mark.parametrize(
+    ("language", "billed", "fixed", "hourly", "monthly", "amount"),
+    [
+        ("ru", "Начислено MDL", "Фиксированная", "Почасовая", "Подписка", "10,50"),
+        ("ro", "Facturat MDL", "Preț fix", "Pe oră", "Abonament", "10,50"),
+        ("en", "Billed MDL", "Fixed price", "Hourly", "Subscription", "10.50"),
+    ],
+)
+def test_localized_csv(
+    ledger: Path,
+    language: str,
+    billed: str,
+    fixed: str,
+    hourly: str,
+    monthly: str,
+    amount: str,
+) -> None:
+    command(
+        ledger,
+        "save_work",
+        title="=1+1",
+        note="@note",
+        client_id=1,
+        price_minor=1050,
+        kind="hourly",
+        minutes=60,
+        work_date="2027-01-20",
+    )
+    command(
+        ledger,
+        "save_subscription",
+        title="License",
+        client_id=1,
+        price_minor=5550,
+        start_date="2027-02-01",
+    )
+    result = command(ledger, "export_csv", language=language, client_id=1)
+    header, *rows = csv.reader(StringIO(result["csv"]), delimiter=";")
+    assert header[8] == billed
+    assert [row[5] for row in rows] == [monthly, hourly, fixed]
+    assert rows[1][2] == "'=1+1" and rows[1][-1] == "'@note"
+    assert rows[1][7] == rows[1][8] == rows[1][10] == amount
+    later = command(ledger, "export_csv", language=language, client_id=1, offset=1)
+    assert list(csv.reader(StringIO(later["csv"]), delimiter=";")) == rows[1:]
+
+
+def test_exports_follow_workspace_language_unless_overridden(ledger: Path) -> None:
+    view = command(ledger, "preview_statement", **JAN)
+    saved = command(ledger, "issue_statement", **JAN, fingerprint=view["fingerprint"])
+    command(ledger, "save_settings", language="ro", version=1)
+    assert "Facturat MDL" in command(ledger, "export_csv")["csv"]
+    assert "Billed MDL" in command(ledger, "export_csv", language="en")["csv"]
+    assert command(ledger, "statement_pdf", id=saved["id"])["filename"].endswith(
+        "-ro.pdf"
+    )
+    assert command(ledger, "statement_pdf", id=saved["id"], language="en")[
+        "filename"
+    ].endswith("-en.pdf")
+    for method, args in (("export_csv", {}), ("statement_pdf", {"id": saved["id"]})):
+        with pytest.raises(ValidationError):
+            command(ledger, method, language="fr", **args)
 
 
 def test_statement_keeps_issued_currency(ledger: Path) -> None:

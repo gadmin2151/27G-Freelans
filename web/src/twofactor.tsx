@@ -1,5 +1,6 @@
 import { Check, Copy } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
+import { t } from "./accessMessages";
 import { Dialog, securityAction, useMutation, useStore } from "./core";
 import "./twofactor.css";
 
@@ -23,7 +24,9 @@ export function FactorCode({
 	}, [focusOnChallenge]);
 	return (
 		<label className="field">
-			{enrolling ? "Код из приложения" : "Код из приложения или резервный код"}
+			{enrolling
+				? t("Код из приложения")
+				: t("Код из приложения или резервный код")}
 			<input
 				ref={field}
 				name="otp"
@@ -32,7 +35,7 @@ export function FactorCode({
 				autoCapitalize="off"
 				spellCheck={false}
 				inputMode={enrolling ? "numeric" : "text"}
-				placeholder={enrolling ? "6 цифр" : "Введите одноразовый код"}
+				placeholder={enrolling ? t("6 цифр") : t("Введите одноразовый код")}
 				maxLength={64}
 			/>
 		</label>
@@ -49,17 +52,18 @@ function Scan({ info }: { info: Enrollment }) {
 				shapeRendering="crispEdges"
 				role="img"
 			>
-				<title>QR-код для приложения-аутентификатора</title>
+				<title>{t("QR-код для приложения-аутентификатора")}</title>
 				<path d={info.path} fill="#000" />
 			</svg>
 			<div>
-				<strong>Добавьте аккаунт в приложение</strong>
+				<strong>{t("Добавьте аккаунт в приложение")}</strong>
 				<p className="hint">
-					Отсканируйте QR-код или введите ключ вручную. Для завершения настройки
-					есть 10 минут.
+					{t(
+						"Отсканируйте QR-код или введите ключ вручную. Для завершения настройки есть 10 минут.",
+					)}
 				</p>
 				<details>
-					<summary>Показать ключ</summary>
+					<summary>{t("Показать ключ")}</summary>
 					<code>{info.secret}</code>
 				</details>
 			</div>
@@ -75,12 +79,12 @@ function RecoveryCodes({ codes }: { codes: string[] }) {
 	const [copied, copy] = useState(false);
 	const { run, busy, error } = useMutation();
 	return (
-		<Dialog title="Двухфакторная защита включена" close={refreshSession}>
+		<Dialog title={t("Двухфакторная защита включена")} close={refreshSession}>
 			<div className="details">
 				<p>
-					Сохраните резервные коды в менеджере паролей. Они показываются только
-					сейчас. Каждый код можно использовать один раз вместо кода из
-					приложения.
+					{t(
+						"Сохраните резервные коды в менеджере паролей. Они показываются только сейчас. Каждый код можно использовать один раз вместо кода из приложения.",
+					)}
 				</p>
 				<div className="factor-codes">
 					{codes.map((code) => (
@@ -88,8 +92,9 @@ function RecoveryCodes({ codes }: { codes: string[] }) {
 					))}
 				</div>
 				<p className="hint">
-					Другие сеансы завершены. При следующем входе дождитесь нового кода в
-					приложении.
+					{t(
+						"Другие сеансы завершены. При следующем входе дождитесь нового кода в приложении.",
+					)}
 				</p>
 				{error && (
 					<p role="alert" className="error">
@@ -109,10 +114,10 @@ function RecoveryCodes({ codes }: { codes: string[] }) {
 						}
 					>
 						{copied ? <Check size={16} /> : <Copy size={16} />}
-						{copied ? "Скопировано" : "Скопировать"}
+						{copied ? t("Скопировано") : t("Скопировать")}
 					</button>
 					<button type="button" className="primary" onClick={refreshSession}>
-						Коды сохранены
+						{t("Коды сохранены")}
 					</button>
 				</div>
 			</div>
@@ -151,16 +156,20 @@ export function TwoFactor({ back }: { back: () => void }) {
 
 	if (codes) return <RecoveryCodes codes={codes} />;
 	return (
-		<Dialog title="Двухфакторная защита" close={() => !busy && back()}>
+		<Dialog title={t("Двухфакторная защита")} close={() => !busy && back()}>
 			<div className="details">
 				<p className="hint">
 					{enabled
-						? "После отключения для входа хватит пароля. Резервные коды станут недействительными, другие сеансы завершатся."
-						: "Для входа после пароля понадобится одноразовый код. Подойдут Google Authenticator и другие приложения с поддержкой TOTP. Остальные сеансы завершатся после подключения."}
+						? t(
+								"После отключения для входа хватит пароля. Резервные коды станут недействительными, другие сеансы завершатся.",
+							)
+						: t(
+								"Для входа после пароля понадобится одноразовый код. Подойдут Google Authenticator и другие приложения с поддержкой TOTP. Остальные сеансы завершатся после подключения.",
+							)}
 				</p>
 				<form className="form profile-form" onSubmit={submit}>
 					<label>
-						Текущий пароль
+						{t("Текущий пароль")}
 						<input
 							name="current_password"
 							required
@@ -184,7 +193,7 @@ export function TwoFactor({ back }: { back: () => void }) {
 							disabled={busy}
 							onClick={back}
 						>
-							Отмена
+							{t("Отмена")}
 						</button>
 						<button
 							type="submit"
@@ -192,12 +201,12 @@ export function TwoFactor({ back }: { back: () => void }) {
 							className={enabled ? "secondary danger" : "primary"}
 						>
 							{busy
-								? "Подождите…"
+								? t("Подождите…")
 								: enabled
-									? "Отключить защиту"
+									? t("Отключить защиту")
 									: info
-										? "Включить защиту"
-										: "Получить QR-код"}
+										? t("Включить защиту")
+										: t("Получить QR-код")}
 						</button>
 					</div>
 				</form>

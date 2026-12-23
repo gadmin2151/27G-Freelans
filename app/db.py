@@ -6,7 +6,7 @@ from datetime import date, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-SCHEMA_VERSION = 10
+SCHEMA_VERSION = 11
 ZONE = ZoneInfo("Europe/Chisinau")
 SCHEMA = Path(__file__).with_name("schema.sql")
 
@@ -57,6 +57,20 @@ def initialize(path: Path) -> None:
 
 def currency(db: sqlite3.Connection) -> str:
     return str(db.execute("SELECT currency FROM settings WHERE id=1").fetchone()[0])
+
+
+def preferences(db: sqlite3.Connection) -> sqlite3.Row:
+    return db.execute(
+        "SELECT version,currency,language FROM settings WHERE id=1"
+    ).fetchone()
+
+
+def document_language(db: sqlite3.Connection, requested: str | None) -> str:
+    if requested is not None:
+        return requested
+    language = str(preferences(db)["language"])
+    # Existing API clients have no device locale and expect Russian exports.
+    return "ru" if language == "auto" else language
 
 
 def next_month(ref: date) -> date:

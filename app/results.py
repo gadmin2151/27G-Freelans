@@ -254,6 +254,8 @@ class Settings(Output):
     version: int
     currency: m.Currency
     currencies: list[m.Currency]
+    language: m.LanguagePreference
+    languages: list[m.LanguagePreference]
 
 
 responses.update({m.GetSettings: Settings, m.SaveSettings: Settings})

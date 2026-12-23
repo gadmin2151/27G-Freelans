@@ -18,6 +18,7 @@ import {
 	type List,
 	Loading,
 	money,
+	monthLabel,
 	monthNumber,
 	move,
 	type Report,
@@ -28,6 +29,8 @@ import {
 	useStore,
 	type Work,
 } from "./core";
+import { locale } from "./i18n";
+import { invoiceUnit, t } from "./reportMessages";
 import { WorkTable } from "./worklist";
 
 type Point = { key: string; total_minor: number; paid_minor: number };
@@ -54,11 +57,11 @@ function Metric(c: {
 				{c.amount}{" "}
 				{c.minutes !== undefined ? (
 					<>
-						<small>ч</small>
+						<small>{t("ч")}</small>
 						{c.minutes > 0 ? (
 							<>
 								{" "}
-								{c.minutes} <small>мин</small>
+								{c.minutes} <small>{t("мин")}</small>
 							</>
 						) : null}
 					</>
@@ -71,28 +74,22 @@ function Metric(c: {
 	);
 }
 
-function Metrics({
-	totals: t,
-	previous,
-}: {
-	totals: Summary;
-	previous?: Point;
-}) {
+function Metrics({ totals, previous }: { totals: Summary; previous?: Point }) {
 	const {
 		go,
 		session: { currency },
 	} = useStore();
 	const change = previous?.total_minor
-		? (t.total_minor / previous.total_minor - 1) * 100
+		? (totals.total_minor / previous.total_minor - 1) * 100
 		: null;
-	const paid = t.total_minor
-		? Math.round((t.paid_minor / t.total_minor) * 100)
+	const paid = totals.total_minor
+		? Math.round((totals.paid_minor / totals.total_minor) * 100)
 		: 0;
 	const cards = [
 		{
-			title: "Начислено",
+			title: t("Начислено"),
 			icon: ReceiptText,
-			amount: money(t.total_minor),
+			amount: money(totals.total_minor),
 			hint:
 				change !== null ? (
 					<>
@@ -102,76 +99,71 @@ function Metrics({
 							) : (
 								<ArrowDownRight size={14} />
 							)}
-							{Math.abs(change).toLocaleString("ru-RU", {
+							{Math.abs(change).toLocaleString(locale, {
 								maximumFractionDigits: 1,
 							})}
 							%
 						</span>{" "}
-						к прошлому месяцу
+						{t("к прошлому месяцу")}
 					</>
 				) : (
-					"За выбранный месяц"
+					t("За выбранный месяц")
 				),
 			action: () => go("works", { state: "done" }),
 		},
 		{
-			title: "Оплачено",
+			title: t("Оплачено"),
 			icon: Wallet,
-			amount: money(t.paid_minor),
-			hint: t.total_minor ? (
+			amount: money(totals.paid_minor),
+			hint: totals.total_minor ? (
 				<>
-					<b className="positive">{paid}%</b> от начислений
+					<b className="positive">{paid}%</b> {t("от начислений")}
 				</>
 			) : (
-				"По чекам за месяц"
+				t("По чекам за месяц")
 			),
 			action: () => go("reports"),
 		},
 		{
-			title: "К получению",
+			title: t("К получению"),
 			icon: Banknote,
-			amount: money(t.outstanding_minor),
-			hint: t.overdue_count ? (
+			amount: money(totals.outstanding_minor),
+			hint: totals.overdue_count ? (
 				<>
 					<b className="negative">
-						{money(t.overdue_minor)} {currency}
+						{money(totals.overdue_minor)} {currency}
 					</b>{" "}
-					просрочено
+					{t("просрочено")}
 				</>
 			) : (
-				"Нет просроченных оплат"
+				t("Нет просроченных оплат")
 			),
 			action: () => go("works", { status: "outstanding" }),
 		},
 		{
-			title: "Отработано",
+			title: t("Отработано"),
 			icon: Clock3,
-			amount: Math.floor(t.minutes / 60),
-			minutes: t.minutes % 60,
+			amount: Math.floor(totals.minutes / 60),
+			minutes: totals.minutes % 60,
 			hint: (
 				<>
-					{t.count} {plural(t.count)} за месяц
+					{totals.count} {invoiceUnit(totals.count)} {t("за месяц")}
 				</>
 			),
 			action: () => go("reports"),
 		},
 	];
 	return (
-		<section className="metrics" aria-label="Показатели за выбранный месяц">
+		<section
+			className="metrics"
+			aria-label={t("Показатели за выбранный месяц")}
+		>
 			{cards.map((c) => (
 				<Metric key={c.title} {...c} />
 			))}
 		</section>
 	);
 }
-function plural(n: number) {
-	return (n % 100 >= 11 && n % 100 <= 14) || n % 10 === 0 || n % 10 > 4
-		? "чеков"
-		: n % 10 === 1
-			? "чек"
-			: "чека";
-}
-
 function Receivables({ report }: { report: Report }) {
 	const {
 		go,
@@ -181,7 +173,7 @@ function Receivables({ report }: { report: Report }) {
 	const licenses = report.kinds.find((row) => row.key === "monthly");
 	const cards = [
 		{
-			label: "Общий долг",
+			label: t("Общий долг"),
 			icon: WalletCards,
 			color: "gold",
 			status: "outstanding",
@@ -189,7 +181,7 @@ function Receivables({ report }: { report: Report }) {
 			count: totals.open_count,
 		},
 		{
-			label: "Просрочено",
+			label: t("Просрочено"),
 			icon: CalendarClock,
 			color: totals.overdue_count ? "red" : "slate",
 			status: "overdue",
@@ -198,7 +190,10 @@ function Receivables({ report }: { report: Report }) {
 		},
 	];
 	return (
-		<section className="receivables" aria-label="Задолженность за всё время">
+		<section
+			className="receivables"
+			aria-label={t("Задолженность за всё время")}
+		>
 			{cards.map((card) => (
 				<Metric
 					key={card.status}
@@ -206,24 +201,24 @@ function Receivables({ report }: { report: Report }) {
 					icon={card.icon}
 					color={card.color}
 					amount={money(card.amount)}
-					hint={`За всё время · ${card.count} ${plural(card.count)}`}
+					hint={`${t("За всё время")} · ${card.count} ${invoiceUnit(card.count)}`}
 					action={() => go("works", { status: card.status }, true)}
 				/>
 			))}
 			<Metric
-				title="Долг по лицензиям"
+				title={t("Долг по лицензиям")}
 				icon={Repeat2}
 				color="plum"
 				amount={money(licenses?.outstanding_minor ?? 0)}
 				hint={
 					<>
-						За всё время
+						{t("За всё время")}
 						{licenses?.overdue_minor ? (
 							<b className="negative">
-								{money(licenses.overdue_minor)} {currency} просрочено
+								{money(licenses.overdue_minor)} {currency} {t("просрочено")}
 							</b>
 						) : (
-							" · без просрочки"
+							` · ${t("без просрочки")}`
 						)}
 					</>
 				}
@@ -233,16 +228,16 @@ function Receivables({ report }: { report: Report }) {
 			/>
 			<div className="panel debtors">
 				<div className="section-head">
-					<h2>Кто должен</h2>
+					<h2>{t("Кто должен")}</h2>
 					<button
 						type="button"
 						className="link"
 						onClick={() => go("reports", {}, true)}
 					>
-						Все плательщики <ArrowRight size={16} />
+						{t("Все плательщики")} <ArrowRight size={16} />
 					</button>
 				</div>
-				{aging.length === 0 && <p>Неоплаченных чеков нет</p>}
+				{aging.length === 0 && <p>{t("Неоплаченных чеков нет")}</p>}
 				{aging.slice(0, 3).map((row) => (
 					<button
 						key={row.payer_id}
@@ -310,13 +305,25 @@ function Graph({ points }: { points: Point[] }) {
 		return () => observer.disconnect();
 	}, []);
 	const empty = !points.some((point) => point.total_minor);
-	const axis = empty ? 20 : 60;
-	const dx = (width - axis - 17) / (points.length - 1);
+	const compact = new Intl.NumberFormat(locale, {
+		notation: "compact",
+		maximumFractionDigits: 2,
+	});
+	const tick = (v: number) =>
+		v >= 10000000 || (v >= 100000 && width < 420)
+			? compact.format(v / 100)
+			: money(v);
 	const max = Math.max(100, ...points.map((p) => p.total_minor));
 	const exp = 10 ** Math.floor(Math.log10(max / 4));
 	const step =
 		([1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find((n) => n * exp * 4 >= max) ??
 			10) * exp;
+	const labels = [0, 1, 2, 3, 4].map((i) => tick(step * i));
+	// Localized compact amounts can include a longer suffix, e.g. "100 млрд".
+	const axis = empty
+		? 20
+		: Math.max(60, ...labels.map((label) => 12 + label.length * 8));
+	const dx = (width - axis - 17) / (points.length - 1);
 	const x = (i: number) => axis + dx * i;
 	const y = (v: number) => 12 + 184 * (1 - v / (step * 4));
 	const line = (field: "paid_minor" | "total_minor", color: string) => {
@@ -357,14 +364,6 @@ function Graph({ points }: { points: Point[] }) {
 			</g>
 		);
 	};
-	const tick = (v: number) =>
-		v >= 100000000000
-			? `${money(v / 1000000000)}B`
-			: v >= 100000000
-				? `${money(v / 1000000)}M`
-				: v >= 100000 && (width < 420 || v >= 10000000)
-					? `${money(v / 1000)}к`
-					: money(v);
 	return (
 		<div className="plot" ref={ref}>
 			<svg
@@ -372,11 +371,11 @@ function Graph({ points }: { points: Point[] }) {
 				height="230"
 				viewBox={`0 0 ${width} 230`}
 				role="img"
-				aria-label="Начислено и оплачено по месяцам"
+				aria-label={t("Начислено и оплачено по месяцам")}
 			>
-				<title>Начисления и оплаты, {currency}</title>
-				{[0, 1, 2, 3, 4].map((i) => (
-					<g key={i}>
+				<title>{t("Начисления и оплаты, {currency}", { currency })}</title>
+				{labels.map((label, i) => (
+					<g key={label}>
 						<line
 							x1={axis}
 							x2={width - 17}
@@ -387,7 +386,7 @@ function Graph({ points }: { points: Point[] }) {
 						/>
 						{(!empty || i === 0) && (
 							<text x={axis - 11} y={y(step * i) + 4} textAnchor="end">
-								{tick(step * i)}
+								{label}
 							</text>
 						)}
 					</g>
@@ -433,8 +432,7 @@ function Graph({ points }: { points: Point[] }) {
 								onPointerLeave={() => setHover(undefined)}
 							>
 								<title>
-									{p.key} · {money(p.total_minor)} / {money(p.paid_minor)}{" "}
-									{currency}
+									{`${monthLabel(p.key)} · ${money(p.total_minor)} / ${money(p.paid_minor)} ${currency}`}
 								</title>
 							</rect>
 						)}
@@ -443,8 +441,8 @@ function Graph({ points }: { points: Point[] }) {
 			</svg>
 			{empty && (
 				<div className="plot-empty">
-					<strong>За этот период начислений нет</strong>
-					<span>Выберите другой период или завершите работу.</span>
+					<strong>{t("За этот период начислений нет")}</strong>
+					<span>{t("Выберите другой период или завершите работу.")}</span>
 				</div>
 			)}
 			{hover !== undefined && points[hover] && (
@@ -452,23 +450,23 @@ function Graph({ points }: { points: Point[] }) {
 					className="tooltip"
 					style={{ left: Math.max(0, Math.min(width - 200, x(hover) - 90)) }}
 				>
-					<strong>{points[hover].key}</strong>
+					<strong>{monthLabel(points[hover].key)}</strong>
 					<span>
-						Начислено <b>{money(points[hover].total_minor)}</b>
+						{t("Начислено")} <b>{money(points[hover].total_minor)}</b>
 					</span>
 					<span>
-						Оплачено <b>{money(points[hover].paid_minor)}</b>
+						{t("Оплачено")} <b>{money(points[hover].paid_minor)}</b>
 					</span>
 				</div>
 			)}
 		</div>
 	);
 }
-const categories: { name: string; key: Kind; color: string }[] = [
+const categories = [
 	{ name: "Почасовые", key: "hourly", color: "var(--coral)" },
 	{ name: "Фиксированные", key: "fixed", color: "var(--plum)" },
 	{ name: "Подписки", key: "monthly", color: "var(--amber)" },
-];
+] as const satisfies readonly { name: string; key: Kind; color: string }[];
 function Breakdown({ report }: { report: Report }) {
 	const {
 		go,
@@ -477,6 +475,7 @@ function Breakdown({ report }: { report: Report }) {
 	const total = report.totals.total_minor;
 	const parts = categories.map((c) => ({
 		...c,
+		name: t(c.name),
 		value: report.kinds.find((k) => k.key === c.key)?.total_minor ?? 0,
 	}));
 	const radius = 70;
@@ -484,15 +483,15 @@ function Breakdown({ report }: { report: Report }) {
 	const gap = report.kinds.length > 1 ? 4 : 0;
 	return (
 		<section className="panel breakdown">
-			<h2>По типам работ</h2>
+			<h2>{t("По типам работ")}</h2>
 			<div className="distribution">
 				<div className="ring">
 					<svg
 						viewBox="0 0 170 170"
 						role="img"
-						aria-label="Распределение начислений по типам работ"
+						aria-label={t("Распределение начислений по типам работ")}
 					>
-						<title>Начисления по типам</title>
+						<title>{t("Начисления по типам")}</title>
 						{!total && (
 							<circle
 								cx={85}
@@ -521,7 +520,7 @@ function Breakdown({ report }: { report: Report }) {
 										transform={`rotate(${start * 360 - 90} 85 85)`}
 									>
 										<title>
-											{part.name} · {money(part.value)} {currency}
+											{`${part.name} · ${money(part.value)} ${currency}`}
 										</title>
 									</circle>
 								) : null;
@@ -529,7 +528,7 @@ function Breakdown({ report }: { report: Report }) {
 					</svg>
 					<div>
 						<strong>{report.totals.count}</strong>
-						{plural(report.totals.count)}
+						{invoiceUnit(report.totals.count)}
 					</div>
 				</div>
 				<div className="legend">
@@ -586,16 +585,16 @@ export function Overview() {
 			<div className="charts">
 				<section className="panel trend">
 					<div className="section-head">
-						<h2>Динамика доходов</h2>
+						<h2>{t("Динамика доходов")}</h2>
 						<div className="period-select">
 							<select
-								aria-label="Глубина графика"
+								aria-label={t("Глубина графика")}
 								value={length}
 								onChange={(e) => setLength(Number(e.target.value))}
 							>
 								{[3, 6, 12].map((n) => (
 									<option key={n} value={n}>
-										{n} {n === 3 ? "месяца" : "месяцев"}
+										{n} {t(n === 3 ? "месяца" : "месяцев")}
 									</option>
 								))}
 							</select>
@@ -605,11 +604,11 @@ export function Overview() {
 					<div className="chart-key">
 						<span>
 							<i className="dot" style={{ background: "var(--coral)" }} />
-							Начислено
+							{t("Начислено")}
 						</span>
 						<span>
 							<i className="dot" style={{ background: "var(--plum)" }} />
-							Оплачено
+							{t("Оплачено")}
 						</span>
 					</div>
 					{!history.result ? (
@@ -622,9 +621,9 @@ export function Overview() {
 			</div>
 			<section className="panel latest">
 				<div className="section-head">
-					<h2>Последние работы</h2>
+					<h2>{t("Последние работы")}</h2>
 					<button type="button" className="link" onClick={() => go("works")}>
-						Все работы <ArrowRight size={17} />
+						{t("Все работы")} <ArrowRight size={17} />
 					</button>
 				</div>
 				{recent.result ? (

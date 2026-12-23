@@ -11,7 +11,7 @@ import pytest
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 
-from app.db import SCHEMA, connection, initialize
+from app.db import SCHEMA, SCHEMA_VERSION, connection, initialize
 from app.main import create_app
 from app.service import Result, operations
 
@@ -142,7 +142,7 @@ async def test_upgrade_existing_v1_workspace(
 
     initialize(path)
     with connection(path) as db:
-        assert db.execute("PRAGMA user_version").fetchone()[0] == 10
+        assert db.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
         assert not db.execute("PRAGMA foreign_key_check").fetchall()
         users = db.execute(
             "SELECT login,admin,active,password_hash IS NOT NULL FROM users"
@@ -641,3 +641,42 @@ async def test_interactive_docs_prompts_and_stale_currency(
         json={},
     )
     assert ok.json()["total"] == 0
+
+
+async def test_global_language_shared_by_mcp_web_and_login(
+    client: httpx.AsyncClient, owner: dict[str, str], transport: httpx.ASGITransport
+) -> None:
+    assert (await client.post("/session/start")).json()["language"] == "auto"
+    await setup(client, owner)
+    reader = await admin_op(client, owner, "save_user", READER)
+    async with mcp(transport, owner) as session:
+        result = await session.call_tool(
+            "save_settings", {"version": 1, "language": "ro"}
+        )
+        assert result.structuredContent and result.structuredContent["language"] == "ro"
+    assert (await client.post("/session/start")).json()["language"] == "ro"
+    async with httpx.AsyncClient(transport=transport, base_url=URL) as guest:
+        public = (await guest.post("/session/start")).json()
+        assert public["user"] is None and public["language"] == "ro"
+        response = await guest.post(
+            "/session/activate",
+            json={
+                "code": reader["activation_code"],
+                "password": secrets.token_urlsafe(24),
+            },
+        )
+        assert response.json()["language"] == "ro"
+        headers = {"X-WorkTask-User": str(reader["user"]["id"])}
+        denied = await guest.post(
+            API + "save_settings",
+            headers=headers,
+            json={"version": 2, "language": "en"},
+        )
+        assert denied.status_code == 403
+        assert (
+            await guest.post(API + "get_settings", headers=headers, json={})
+        ).json()["language"] == "ro"
+        await admin_op(
+            client, owner, "save_settings", {"version": 2, "language": "auto"}
+        )
+        assert (await guest.post("/session/start")).json()["language"] == "auto"

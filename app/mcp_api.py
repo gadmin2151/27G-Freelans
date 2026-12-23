@@ -1,4 +1,5 @@
 import logging
+import sqlite3
 from contextvars import ContextVar
 from pathlib import Path
 from typing import Any
@@ -13,13 +14,22 @@ from starlette.types import Receive, Scope, Send
 
 from . import __version__, prompts
 from .auth import Principal
-from .db import Problem
+from .db import Problem, connection, document_language
 from .models import Mutation
 from .results import responses
 from .service import Result, execute, operations
 
 principal: ContextVar[Principal] = ContextVar("principal")
 log = logging.getLogger(__name__)
+
+
+def prompt_language(path: Path) -> str:
+    try:
+        with connection(path) as db:
+            return document_language(db, None)
+    except sqlite3.Error as exc:
+        log.exception("MCP prompt language lookup failed")
+        raise ValueError("Unable to load the workspace language") from exc
 
 
 class MCP:
@@ -38,13 +48,15 @@ class MCP:
 
         @server.list_prompts()
         async def workflow_prompts() -> list[types.Prompt]:
-            return prompts.available(principal.get())
+            language = await to_thread.run_sync(prompt_language, path)
+            return prompts.available(principal.get(), language)
 
         @server.get_prompt()
         async def workflow(
             name: str, arguments: dict[str, str] | None
         ) -> types.GetPromptResult:
-            return prompts.render(name, principal.get())
+            language = await to_thread.run_sync(prompt_language, path)
+            return prompts.render(name, principal.get(), language)
 
         @server.list_tools()
         async def tools() -> list[types.Tool]:

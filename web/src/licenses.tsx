@@ -21,6 +21,7 @@ import {
 	useStore,
 } from "./core";
 import { TotalHeading } from "./totals";
+import { t } from "./workMessages";
 import "./licenses.css";
 
 interface Overview {
@@ -39,7 +40,7 @@ const labels = {
 	planned: "Запланирована",
 	paused: "На паузе",
 	ended: "Завершена",
-};
+} as const;
 
 export function LicenseSummary({
 	company,
@@ -77,13 +78,13 @@ export function LicenseSummary({
 		<div className="license-summary">
 			{result && (
 				<div className="license-counts">
-					{stat("active", "Активных лицензий", result.active)}
-					{stat("30", "Истекают за 30 дней", result.expiring_30_days)}
-					{stat("planned", "Запланировано", result.planned)}
-					{stat("paused", "На паузе", result.paused)}
-					{stat("ended", "Завершено", result.ended)}
+					{stat("active", t("Активных лицензий"), result.active)}
+					{stat("30", t("Истекают за 30 дней"), result.expiring_30_days)}
+					{stat("planned", t("Запланировано"), result.planned)}
+					{stat("paused", t("На паузе"), result.paused)}
+					{stat("ended", t("Завершено"), result.ended)}
 					<div className="license-stat">
-						Активные в месяц
+						{t("Активные в месяц")}
 						<strong>
 							{money(result.monthly_minor)} {currency}
 						</strong>
@@ -98,7 +99,7 @@ export function LicenseSummary({
 					aria-expanded={expanded}
 				>
 					{expanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-					Прогноз начислений
+					{t("Прогноз начислений")}
 				</button>
 				{expanded && (
 					<div className="segments">
@@ -109,14 +110,15 @@ export function LicenseSummary({
 								aria-pressed={months === n}
 								onClick={() => setMonths(n)}
 							>
-								{n} мес.
+								{t("{months} мес.", { months: n })}
 							</button>
 						))}
 					</div>
 				)}
 				{result && (
 					<strong>
-						{money(result.forecast_minor)} {currency} за {months} мес.
+						{money(result.forecast_minor)} {currency}{" "}
+						{t("за {months} мес.", { months })}
 					</strong>
 				)}
 			</div>
@@ -128,7 +130,8 @@ export function LicenseSummary({
 						<div className="license-forecast">
 							{result.forecast.map((f) => (
 								<div key={f.month}>
-									{monthLabel(f.month)} · {f.quantity} шт.
+									{monthLabel(f.month)} ·{" "}
+									{t("{count} шт.", { count: f.quantity })}
 									<strong>
 										{money(f.amount_minor)} {currency}
 									</strong>
@@ -136,8 +139,9 @@ export function LicenseSummary({
 							))}
 						</div>
 						<p className="hint">
-							Прогноз с начала следующего месяца по текущим тарифам и срокам. Не
-							входит в долг и поступления.
+							{t(
+								"Прогноз с начала следующего месяца по текущим тарифам и срокам. Не входит в долг и поступления.",
+							)}
 						</p>
 					</>
 				)
@@ -158,7 +162,9 @@ type HistoryRow = Pick<
 > & { changed_date: string | null };
 
 function deadline(due: string | null) {
-	return due ? `Оплата до ${Number(due.slice(8))}-го` : "Без срока оплаты";
+	return due
+		? t("Оплата до {day}-го", { day: Number(due.slice(8)) })
+		: t("Без срока оплаты");
 }
 
 function LicenseHistory({
@@ -176,7 +182,7 @@ function LicenseHistory({
 		limit: 15,
 	});
 	return (
-		<Dialog title="История условий" close={close}>
+		<Dialog title={t("История условий")} close={close}>
 			<div className="details license-caption">
 				<strong>{item.title}</strong>
 				<p className="hint">{item.client}</p>
@@ -189,9 +195,9 @@ function LicenseHistory({
 						<table>
 							<thead>
 								<tr>
-									<th>Изменено</th>
-									<th>Условия</th>
-									<th className="right">В месяц</th>
+									<th>{t("Изменено")}</th>
+									<th>{t("Условия")}</th>
+									<th className="right">{t("В месяц")}</th>
 								</tr>
 							</thead>
 							<tbody>
@@ -200,15 +206,15 @@ function LicenseHistory({
 										<td>
 											{row.changed_date
 												? fullDate(row.changed_date)
-												: "До обновления"}
+												: t("До обновления")}
 											<small>{row.location}</small>
 										</td>
 										<td>
-											{row.active ? "Включено" : "На паузе"}
+											{row.active ? t("Включено") : t("На паузе")}
 											<small>
 												{row.end_date
-													? `по ${fullDate(row.end_date)}`
-													: "без срока"}
+													? t("по {date}", { date: fullDate(row.end_date) })
+													: t("без срока")}
 											</small>
 											<small>{deadline(row.due_date)}</small>
 										</td>
@@ -238,23 +244,24 @@ function LicenseRow({ item: s }: { item: Subscription }) {
 		session: { currency },
 	} = useStore();
 	const [history, setHistory] = useState(false);
-	const expiring =
-		s.status === "active" && s.days_left !== null && s.days_left <= 30;
-	const color = expiring
-		? "waiting"
-		: s.status === "active"
-			? "paid"
-			: "planned";
+	const days =
+		s.status === "active" && s.days_left !== null && s.days_left <= 30
+			? s.days_left
+			: null;
+	const color =
+		days !== null ? "waiting" : s.status === "active" ? "paid" : "planned";
 	return (
 		<tr>
 			<td>
 				<strong>{s.title}</strong>
 				<small>
-					с {fullDate(s.start_date)}
-					{s.end_date && ` по ${fullDate(s.end_date)}`}
+					{t("с {date}", { date: fullDate(s.start_date) })}
+					{s.end_date && ` ${t("по {date}", { date: fullDate(s.end_date) })}`}
 				</small>
 			</td>
-			<td className="license-payer">{s.payer}</td>
+			<td className="license-payer" data-label={t("Плательщик")}>
+				{s.payer}
+			</td>
 			<td className="amount">
 				{money(s.monthly_minor)} {currency}
 				<small>
@@ -264,18 +271,20 @@ function LicenseRow({ item: s }: { item: Subscription }) {
 			<td>
 				<span className={`status ${color}`}>
 					<i />
-					{expiring
-						? s.days_left === 0
-							? "До конца дня"
-							: `Осталось ${s.days_left} дн.`
-						: labels[s.status]}
+					{days !== null
+						? days === 0
+							? t("До конца дня")
+							: days === 1
+								? t("Осталось 1 дн.")
+								: t("Осталось {days} дн.", { days })
+						: t(labels[s.status])}
 				</span>
 				<small>{deadline(s.due_date)}</small>
 			</td>
-			<td className="license-bill">
+			<td className="license-bill" data-label={t("Далее")}>
 				{s.next_billing_date
 					? fullDate(s.next_billing_date)
-					: "Не запланирован"}
+					: t("Не запланирован")}
 			</td>
 			<td>
 				<div className="actions">
@@ -285,14 +294,14 @@ function LicenseRow({ item: s }: { item: Subscription }) {
 							type="button"
 							onClick={() => go("works", { subscription_id: s.id }, true)}
 						>
-							Чеки
+							{t("Чеки")}
 						</button>
 					)}
 					<button
 						className="icon"
 						type="button"
-						title="История тарифов и сроков"
-						aria-label={`История условий ${s.title}`}
+						title={t("История тарифов и сроков")}
+						aria-label={t("История условий {name}", { name: s.title })}
 						onClick={() => setHistory(true)}
 					>
 						<History />
@@ -301,8 +310,8 @@ function LicenseRow({ item: s }: { item: Subscription }) {
 						<button
 							type="button"
 							className="icon"
-							aria-label={`Изменить ${s.title}`}
-							title="Изменить, продлить или приостановить"
+							aria-label={t("Изменить {name}", { name: s.title })}
+							title={t("Изменить, продлить или приостановить")}
 							onClick={() => open({ type: "subscription", item: s })}
 						>
 							<SquarePen />
@@ -329,19 +338,21 @@ export function LicenseTable({
 				<thead>
 					<tr>
 						<TotalHeading
-							label="Подписка"
-							total={`Лицензий · ${totals.quantity}`}
+							label={t("Подписка")}
+							total={t("Лицензий · {count}", { count: totals.quantity })}
 						/>
-						<th>Плательщик</th>
+						<th>{t("Плательщик")}</th>
 						<TotalHeading
-							label="В месяц"
+							label={t("В месяц")}
 							right
 							total={`${money(totals.total_minor)} ${currency}`}
-							hint="Сумма тарифов по всем подпискам с текущими фильтрами, включая приостановленные и завершённые"
+							hint={t(
+								"Сумма тарифов по всем подпискам с текущими фильтрами, включая приостановленные и завершённые",
+							)}
 						/>
-						<th>Статус</th>
-						<th>Следующий чек</th>
-						<th>Действия</th>
+						<th>{t("Статус")}</th>
+						<th>{t("Следующий чек")}</th>
+						<th>{t("Действия")}</th>
 					</tr>
 				</thead>
 				<tbody>

@@ -1,30 +1,41 @@
-.currency-form {
-	max-width: 680px;
+.preferences {
+	max-width: 960px;
 }
-.currency-intro,
-.currency-actions,
+.preferences section {
+	display: grid;
+	grid-template-columns: minmax(220px, 1fr) minmax(0, 1.45fr);
+	align-items: start;
+	gap: var(--unit);
+	padding: var(--unit);
+	border-bottom: 1px solid var(--line);
+}
+.preference-title,
+.preference-actions,
 .currency-preview {
 	display: flex;
 	align-items: center;
 	gap: 12px;
 }
-.currency-intro,
-.currency-actions {
-	padding: var(--unit);
-}
-.currency-intro {
-	border-bottom: 1px solid var(--line);
-}
-.currency-intro p {
+.preference-title p {
 	margin-top: 3px;
 }
-.currency-fields {
+.preference-fields {
 	display: grid;
-	gap: 13px;
-	padding: var(--unit);
+	grid-template-columns: minmax(0, 1fr);
+	gap: 12px;
 }
-.currency-fields select {
-	max-width: 350px;
+.preference-fields select {
+	width: 100%;
+	max-width: 390px;
+	min-width: 0;
+}
+.preference-actions {
+	justify-content: flex-end;
+	padding: var(--unit);
+	flex-wrap: wrap;
+}
+.preference-actions .error {
+	width: 100%;
 }
 .currency-warning {
 	display: grid;
@@ -53,23 +64,15 @@
 	flex: none;
 	margin-top: 2px;
 }
-.currency-actions {
-	flex-wrap: wrap;
-	border-top: 1px solid var(--line);
-}
-.currency-actions > span {
-	margin-right: auto;
-	font-size: 13px;
-	color: var(--muted);
+
+@media (max-width: 980px) {
+	.preferences section {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 12px;
+	}
 }
 @media (max-width: 525px) {
-	.currency-fields select {
-		width: 100%;
-	}
-	.currency-actions > span {
-		width: 100%;
-	}
-	.currency-actions button {
+	.preference-actions button {
 		flex: auto;
 	}
 }

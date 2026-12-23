@@ -77,11 +77,11 @@
 		text-align: right;
 	}
 	.company-table td:nth-child(3)::before {
-		content: "Ставка за час · ";
+		content: attr(data-label) " · ";
 	}
 	.company-table td:nth-child(4)::before {
 		display: block;
-		content: "Долг";
+		content: attr(data-label);
 		color: var(--muted);
 		font-size: 12px;
 	}

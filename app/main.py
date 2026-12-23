@@ -20,7 +20,7 @@ from starlette.routing import Route
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from . import __version__, auth, docs, tokens, twofactor
-from .db import Problem, connection, currency, initialize, tick, today_local
+from .db import Problem, connection, initialize, preferences, tick, today_local
 from .mcp_api import MCP
 from .models import Input
 from .results import User, responses
@@ -272,12 +272,13 @@ def create_app() -> FastAPI:
 
     def info(user: User | None, setup: bool = False) -> Result:
         with connection(private) as db:
-            code = currency(db) if user else "MDL"
+            settings = preferences(db)
         return {
             "setup": setup,
             "user": user,
             "today": today_local().isoformat(),
-            "currency": code,
+            "currency": settings["currency"] if user else "MDL",
+            "language": settings["language"],
             "requires": auth.REQUIRES,
         }
 

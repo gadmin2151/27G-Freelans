@@ -7,7 +7,8 @@ import {
 	Search,
 } from "lucide-react";
 import { type FormEvent, useState } from "react";
-import { Password, Permissions, Secret } from "./access";
+import { Password, Permissions, Secret, type SecretItem } from "./access";
+import { t } from "./accessMessages";
 import {
 	Dialog,
 	Empty,
@@ -23,10 +24,17 @@ import {
 	useSearch,
 	useStore,
 } from "./core";
+import { locale } from "./i18n";
 import { FactorCode } from "./twofactor";
 import "./connect.css";
 
-const channels = { mcp: "MCP", api: "HTTP API", both: "API и MCP" };
+const channels = {
+	mcp: "MCP",
+	api: "HTTP API",
+	get both() {
+		return t("API и MCP");
+	},
+};
 interface Key {
 	id: number;
 	name: string;
@@ -42,20 +50,24 @@ interface Key {
 type Action =
 	| { type: "issue"; userId?: number }
 	| { type: "details"; item: Key }
-	| { type: "secret"; login: string; value: string; title: string }
+	| SecretItem
 	| null;
 type SetAction = (action: Action) => void;
-const dateFormat = new Intl.DateTimeFormat("ru-RU", {
-	dateStyle: "short",
-	timeStyle: "short",
-	timeZone: "Europe/Chisinau",
-});
-const date = (timestamp: number | null) =>
-	timestamp ? dateFormat.format(timestamp * 1000) : "—";
+function makeDateFormatter() {
+	const format = new Intl.DateTimeFormat(locale, {
+		dateStyle: "short",
+		timeStyle: "short",
+		timeZone: "Europe/Chisinau",
+	});
+	return (timestamp: number | null) =>
+		timestamp ? format.format(timestamp * 1000) : "—";
+}
+function isActive(item: Key) {
+	return !item.revoked && item.expires * 1000 > Date.now();
+}
 function status(item: Key) {
-	if (item.revoked) return "Отозван";
-	if (item.expires * 1000 <= Date.now()) return "Истёк";
-	return "Активен";
+	if (item.revoked) return t("Отозван");
+	return isActive(item) ? t("Активен") : t("Истёк");
 }
 
 function Issue({ set, userId }: { set: SetAction; userId?: number }) {
@@ -90,7 +102,7 @@ function Issue({ set, userId }: { set: SetAction; userId?: number }) {
 			});
 			set({
 				type: "secret",
-				title: "Токен подключения",
+				kind: "token",
 				login: target.login,
 				value: result.token,
 			});
@@ -98,21 +110,21 @@ function Issue({ set, userId }: { set: SetAction; userId?: number }) {
 		});
 	}
 	return (
-		<Dialog title="Новый токен" close={() => !busy && set(null)}>
+		<Dialog title={t("Новый токен")} close={() => !busy && set(null)}>
 			<form className="form" onSubmit={submit}>
 				<label>
-					Название
+					{t("Название")}
 					<input
 						name="name"
 						required
 						maxLength={80}
-						placeholder="Например, Codex"
+						placeholder={t("Например, Codex")}
 						autoComplete="off"
 					/>
 				</label>
 				{(search || (result?.total ?? 0) > 200) && (
 					<label>
-						Поиск пользователя
+						{t("Поиск пользователя")}
 						<input
 							type="search"
 							value={search}
@@ -121,7 +133,7 @@ function Issue({ set, userId }: { set: SetAction; userId?: number }) {
 					</label>
 				)}
 				<label>
-					Пользователь
+					{t("Пользователь")}
 					<select
 						name="user_id"
 						required
@@ -132,7 +144,7 @@ function Issue({ set, userId }: { set: SetAction; userId?: number }) {
 						}}
 					>
 						<option value="" disabled>
-							Выберите пользователя
+							{t("Выберите пользователя")}
 						</option>
 						{users.map((u) => (
 							<option key={u.id} value={u.id}>
@@ -142,7 +154,7 @@ function Issue({ set, userId }: { set: SetAction; userId?: number }) {
 					</select>
 				</label>
 				<label>
-					Подключение
+					{t("Подключение")}
 					<select name="channel">
 						{Object.entries(channels).map(([k, v]) => (
 							<option key={k} value={k}>
@@ -152,7 +164,7 @@ function Issue({ set, userId }: { set: SetAction; userId?: number }) {
 					</select>
 				</label>
 				<label>
-					Срок в днях
+					{t("Срок в днях")}
 					<input
 						required
 						type="number"
@@ -178,21 +190,21 @@ function Issue({ set, userId }: { set: SetAction; userId?: number }) {
 										allow(available.filter((k) => k.endsWith(".read")))
 									}
 								>
-									Только чтение
+									{t("Только чтение")}
 								</button>
 								<button
 									type="button"
 									className="link"
 									onClick={() => allow(available)}
 								>
-									Все доступные
+									{t("Все доступные")}
 								</button>
 								<button
 									type="button"
 									className="link"
 									onClick={() => allow([])}
 								>
-									Снять выбор
+									{t("Снять выбор")}
 								</button>
 							</div>
 							<Permissions
@@ -202,10 +214,12 @@ function Issue({ set, userId }: { set: SetAction; userId?: number }) {
 							/>
 						</>
 					) : (
-						<p className="hint wide">У пользователя нет доступных прав.</p>
+						<p className="hint wide">
+							{t("У пользователя нет доступных прав.")}
+						</p>
 					))
 				)}
-				<Password current label="Ваш текущий пароль" />
+				<Password current label={t("Ваш текущий пароль")} />
 				{session.user.has_2fa && <FactorCode />}
 				{error && (
 					<p className="error wide" role="alert">
@@ -219,14 +233,14 @@ function Issue({ set, userId }: { set: SetAction; userId?: number }) {
 						disabled={busy}
 						onClick={() => set(null)}
 					>
-						Отмена
+						{t("Отмена")}
 					</button>
 					<button
 						type="submit"
 						className="primary"
 						disabled={busy || !target || !allowed.length}
 					>
-						Выпустить токен
+						{t("Выпустить токен")}
 					</button>
 				</div>
 			</form>
@@ -235,35 +249,39 @@ function Issue({ set, userId }: { set: SetAction; userId?: number }) {
 }
 
 function Details({ item, set }: { item: Key; set: SetAction }) {
+	const date = makeDateFormatter();
+	const active = isActive(item);
 	const { refresh } = useStore();
 	const { busy, error, run } = useMutation();
 	async function revoke() {
 		await securityAction("tokens/revoke", { id: item.id });
-		refresh("Токен отозван");
+		refresh(t("Токен отозван"));
 		set(null);
 	}
 	return (
 		<Dialog title={item.name} close={() => set(null)}>
 			<div className="details">
 				<dl>
-					<dt>Пользователь</dt>
+					<dt>{t("Пользователь")}</dt>
 					<dd>{item.login}</dd>
-					<dt>Ключ</dt>
+					<dt>{t("Ключ")}</dt>
 					<dd>
 						{channels[item.channel]} · …{item.suffix}
 					</dd>
-					<dt>Создан</dt>
+					<dt>{t("Создан")}</dt>
 					<dd>{date(item.created)}</dd>
-					<dt>{item.revoked ? "Отозван" : "Действует до"}</dt>
+					<dt>{item.revoked ? t("Отозван") : t("Действует до")}</dt>
 					<dd>{date(item.revoked ?? item.expires)}</dd>
-					<dt>Последний запрос</dt>
+					<dt>{t("Последний запрос")}</dt>
 					<dd>{date(item.last_used)}</dd>
 				</dl>
-				<h3>Выданные права</h3>
+				<h3>{t("Выданные права")}</h3>
 				<p>{item.permissions.map((p) => rights[p]).join(" · ")}</p>
-				{status(item) === "Активен" && (
+				{active && (
 					<p className="hint">
-						После отзыва подключение перестанет работать. Действие необратимо.
+						{t(
+							"После отзыва подключение перестанет работать. Действие необратимо.",
+						)}
 					</p>
 				)}
 				{error && (
@@ -273,16 +291,16 @@ function Details({ item, set }: { item: Key; set: SetAction }) {
 				)}
 				<div className="footer">
 					<button className="secondary" type="button" onClick={() => set(null)}>
-						Закрыть
+						{t("Закрыть")}
 					</button>
-					{status(item) === "Активен" && (
+					{active && (
 						<button
 							className="secondary danger"
 							type="button"
 							disabled={busy}
 							onClick={() => run(revoke)}
 						>
-							Отозвать токен
+							{t("Отозвать токен")}
 						</button>
 					)}
 				</div>
@@ -300,7 +318,7 @@ bearer_token_env_var = "WORKTASK_MCP_TOKEN"`;
 	return (
 		<section className="panel info key-guide">
 			<div className="section-head">
-				<h2>Подключение</h2>
+				<h2>{t("Подключение")}</h2>
 				<div className="key-presets">
 					<a href="/docs" target="_blank" rel="noreferrer" className="link">
 						Swagger UI <ArrowUpRight size={16} />
@@ -326,15 +344,16 @@ bearer_token_env_var = "WORKTASK_MCP_TOKEN"`;
 				</div>
 			</div>
 			<p>
-				Передавайте токен в заголовке{" "}
-				<code>Authorization: Bearer &lt;токен&gt;</code>. Для Swagger выберите
-				HTTP API или совместный доступ.
+				{t("Передавайте токен в заголовке")}{" "}
+				<code>Authorization: Bearer &lt;{t("токен")}&gt;</code>.{" "}
+				{t("Для Swagger выберите HTTP API или совместный доступ.")}
 			</p>
 			<details>
-				<summary>Настройка Codex</summary>
+				<summary>{t("Настройка Codex")}</summary>
 				<p>
-					Задайте переменную окружения WORKTASK_MCP_TOKEN и добавьте в
-					config.toml следующие строки.
+					{t(
+						"Задайте переменную окружения WORKTASK_MCP_TOKEN и добавьте в config.toml следующие строки.",
+					)}
 				</p>
 				<pre>{example}</pre>
 				<button
@@ -348,7 +367,7 @@ bearer_token_env_var = "WORKTASK_MCP_TOKEN"`;
 					}
 				>
 					{copied ? <Check size={15} /> : <Copy size={15} />}{" "}
-					{copied ? "Скопировано" : "Скопировать настройки"}
+					{copied ? t("Скопировано") : t("Скопировать настройки")}
 				</button>
 				{error && <p role="alert">{error}</p>}
 			</details>
@@ -356,6 +375,7 @@ bearer_token_env_var = "WORKTASK_MCP_TOKEN"`;
 	);
 }
 export function Connect() {
+	const date = makeDateFormatter();
 	const { session, nav } = useStore();
 	const userId = nav.filter.user_id;
 	const [action, set] = useState<Action>(
@@ -375,15 +395,15 @@ export function Connect() {
 				<div className="tools">
 					<h2>
 						<KeyRound size={18} />
-						Токены
+						{t("Токены")}
 					</h2>
 					<label className="search">
 						<Search size={17} />
 						<input
 							type="search"
 							value={search}
-							placeholder="Название или логин"
-							aria-label="Поиск токенов"
+							placeholder={t("Название или логин")}
+							aria-label={t("Поиск токенов")}
 							maxLength={120}
 							onChange={(e) => {
 								find(e.target.value);
@@ -398,7 +418,7 @@ export function Connect() {
 							onClick={() => set({ type: "issue" })}
 						>
 							<Plus size={18} />
-							Новый токен
+							{t("Новый токен")}
 						</button>
 					)}
 				</div>
@@ -407,10 +427,10 @@ export function Connect() {
 				) : !result.items.length ? (
 					<Empty>
 						{search
-							? "Токены не найдены"
+							? t("Токены не найдены")
 							: session.user.admin
-								? "Выпустите отдельный токен для каждого подключения."
-								: "Для получения токена обратитесь к администратору."}
+								? t("Выпустите отдельный токен для каждого подключения.")
+								: t("Для получения токена обратитесь к администратору.")}
 					</Empty>
 				) : (
 					<>
@@ -418,12 +438,12 @@ export function Connect() {
 							<table>
 								<thead>
 									<tr>
-										<th>Токен</th>
-										<th>Доступ</th>
-										<th>Статус</th>
-										<th>Действует до</th>
-										<th>Последний запрос</th>
-										<th>Действия</th>
+										<th>{t("Токен")}</th>
+										<th>{t("Доступ")}</th>
+										<th>{t("Статус")}</th>
+										<th>{t("Действует до")}</th>
+										<th>{t("Последний запрос")}</th>
+										<th>{t("Действия")}</th>
 									</tr>
 								</thead>
 								<tbody>
@@ -437,14 +457,13 @@ export function Connect() {
 											</td>
 											<td>
 												{channels[item.channel]}
-												<small>Прав · {item.permissions.length}</small>
+												<small>
+													{t("Прав")} · {item.permissions.length}
+												</small>
 											</td>
 											<td>
 												<span
-													className={
-														"status " +
-														(status(item) === "Активен" ? "paid" : "void")
-													}
+													className={`status ${isActive(item) ? "paid" : "void"}`}
 												>
 													<i />
 													{status(item)}
@@ -458,7 +477,7 @@ export function Connect() {
 													className="link"
 													onClick={() => set({ type: "details", item })}
 												>
-													Управление
+													{t("Управление")}
 												</button>
 											</td>
 										</tr>

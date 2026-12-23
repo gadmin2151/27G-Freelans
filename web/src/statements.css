@@ -107,12 +107,7 @@
 		display: block;
 		font-size: 12px;
 		color: var(--muted);
-	}
-	.statement-entries td:nth-last-child(2)::before {
-		content: "Начислено";
-	}
-	.statement-entries td:last-child::before {
-		content: "Поступило";
+		content: attr(data-label);
 	}
 	.statements .statement-archive tr {
 		grid-template-columns: minmax(0, 1fr) auto;

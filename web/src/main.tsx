@@ -528,7 +528,14 @@ function App() {
 		);
 		await transition.updateCallbackDone;
 	}
-	if (!session.user) return <SignIn setup={session.setup} onLogin={enter} />;
+	if (!session.user)
+		return (
+			<SignIn
+				setup={session.setup}
+				ownerKey={session.setup_owner_key}
+				onLogin={enter}
+			/>
+		);
 	return (
 		<Dashboard
 			key={`${session.user.id}-${session.currency}`}

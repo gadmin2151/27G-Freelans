@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 import secrets
 import sqlite3
 from dataclasses import dataclass, field
@@ -56,7 +57,7 @@ REQUIRES = {
 }
 PUBLIC = """id,login,name,admin,active,permissions,version,password_hash IS NOT NULL AS has_password,
         EXISTS(SELECT 1 FROM totp WHERE user_id=users.id) AS has_2fa,
-        (id=1 OR token_hash IS NOT NULL) AS has_token"""
+        token_hash IS NOT NULL AS has_token"""
 HASH_SLOTS = BoundedSemaphore(2)
 
 
@@ -109,7 +110,12 @@ def verify(password: SecretStr, encoded: str) -> bool:
 def public(row: sqlite3.Row) -> User:
     return User.model_validate(
         dict(row)
-        | {"permissions": ALL if row["admin"] else json.loads(row["permissions"])}
+        | {
+            "permissions": ALL if row["admin"] else json.loads(row["permissions"]),
+            "has_token": bool(os.getenv("WORKTASK_TOKEN_SHA256"))
+            if row["id"] == 1
+            else row["has_token"],
+        }
     )
 
 
@@ -165,7 +171,7 @@ class Principal:
 
 
 def authenticate(
-    path: Path, master: str, auth: str, sid: str, *, channel: str = "api"
+    path: Path, master: str | None, auth: str, sid: str, *, channel: str = "api"
 ) -> Principal | None:
     if not (auth or sid):
         return None
@@ -175,7 +181,7 @@ def authenticate(
             if scheme.lower() != "bearer" or not secret:
                 return None
             hashed = digest(secret)
-            if secrets.compare_digest(hashed, master):
+            if master and secrets.compare_digest(hashed, master):
                 return Principal(account(db, 1))
             if secret.startswith("wt4."):
                 now = int(time())
@@ -344,6 +350,16 @@ def target(
     return user
 
 
+def issue_activation(db: sqlite3.Connection, ident: int) -> str:
+    """Issue a single-use code inside the caller's write transaction."""
+    code = secrets.token_urlsafe(24)
+    db.execute(
+        "UPDATE users SET activation_hash=?,activation_expires=? WHERE id=?",
+        (digest(code), int(time()) + ACTIVATION_TTL, ident),
+    )
+    return code
+
+
 def save_user(
     db: sqlite3.Connection, data: m.UserSave, actor: Principal
 ) -> dict[str, Any]:
@@ -385,11 +401,9 @@ def save_user(
             (ident,),
         )
     if data.active and (data.reset_password or not account(db, ident).has_password):
-        code = secrets.token_urlsafe(24)
-        db.execute(
-            "UPDATE users SET password_hash=NULL,activation_hash=?,activation_expires=? WHERE id=?",
-            (digest(code), int(time()) + ACTIVATION_TTL, ident),
-        )
+        if data.reset_password:
+            db.execute("UPDATE users SET password_hash=NULL WHERE id=?", (ident,))
+        code = issue_activation(db, ident)
     return {"user": account(db, ident), "activation_code": code}
 
 

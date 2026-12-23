@@ -25,6 +25,10 @@ export const t = translator({
 		"The owner key is only needed during setup.",
 	],
 	"Ключ владельца": ["Cheia proprietarului", "Owner key"],
+	"Получите код в папке проекта на сервере.": [
+		"Obțineți codul din directorul proiectului de pe server.",
+		"Get the code from the project directory on the server.",
+	],
 	"Вставьте ключ или выберите файл": [
 		"Lipiți cheia sau alegeți un fișier",
 		"Paste the key or choose a file",

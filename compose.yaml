@@ -4,8 +4,13 @@ services:
     build: .
     restart: unless-stopped
     init: true
-    env_file: .secrets/token.env
+    # Existing installations can keep their owner API key. New ones need no files.
+    env_file:
+      - path: .secrets/token.env
+        required: false
     environment:
+      WORKTASK_DB: /data/worktask.sqlite3
+      # Optional HTTPS domain, e.g. tasks.example.org. Leave empty for localhost.
       WORKTASK_PUBLIC_HOST: "${WORKTASK_PUBLIC_HOST:-}"
     ports:
       - "127.0.0.1:${WORKTASK_PORT:-8765}:8000"
@@ -14,6 +19,7 @@ services:
     read_only: true
     tmpfs:
       - /tmp:size=64m,mode=1777,noexec,nosuid,nodev
+      - /run/worktask:size=64k,uid=10001,gid=10001,mode=0700,noexec,nosuid,nodev
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     mem_limit: 384m

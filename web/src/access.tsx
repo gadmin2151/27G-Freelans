@@ -108,12 +108,14 @@ function Warning({ error }: { error: string }) {
 
 export function SignIn({
 	setup,
+	ownerKey,
 	onLogin,
 }: {
 	setup: boolean;
+	ownerKey: boolean;
 	onLogin: (s: SessionResult) => Promise<void>;
 }) {
-	const [activate, set] = useState(false);
+	const [activate, set] = useState(setup && !ownerKey);
 	const [challenge, requireCode] = useState(false);
 	const [key, setKey] = useState("");
 	const action = activate ? "activate" : setup ? "setup" : "login";
@@ -166,7 +168,7 @@ export function SignIn({
 					</div>
 					<form className="signin" onSubmit={submit} key={action}>
 						<h1>
-							{action === "setup"
+							{setup
 								? t("Первый вход")
 								: activate
 									? t("Активация доступа")
@@ -222,11 +224,22 @@ export function SignIn({
 							</>
 						) : activate ? (
 							<>
-								<p>
-									{t(
-										"Введите одноразовый код от администратора и задайте пароль.",
-									)}
-								</p>
+								{setup ? (
+									<p>
+										{t("Установите пароль для администратора")}{" "}
+										<strong>gadmin</strong>.{" "}
+										{t("Получите код в папке проекта на сервере.")}
+										<code className="setup-command" dir="ltr">
+											docker compose exec crm python -m app.activation
+										</code>
+									</p>
+								) : (
+									<p>
+										{t(
+											"Введите одноразовый код от администратора и задайте пароль.",
+										)}
+									</p>
+								)}
 								<label>
 									{t("Код активации")}
 									<input
@@ -270,13 +283,13 @@ export function SignIn({
 								? t("Подождите…")
 								: action === "login"
 									? t("Войти")
-									: activate
+									: !setup
 										? t("Активировать")
 										: t("Установить пароль и войти")}
 							<ArrowRight size={17} />
 						</button>
 					</form>
-					{!setup && (
+					{(!setup || ownerKey) && (
 						<button
 							type="button"
 							className="link"
@@ -287,7 +300,11 @@ export function SignIn({
 							}}
 						>
 							{!activate && <KeyRound size={16} aria-hidden />}
-							{activate ? t("Вернуться ко входу") : t("Ввести код активации")}
+							{activate
+								? setup
+									? t("Ключ владельца")
+									: t("Вернуться ко входу")
+								: t("Ввести код активации")}
 						</button>
 					)}
 				</div>

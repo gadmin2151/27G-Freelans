@@ -64,6 +64,7 @@ export interface Session {
 	user: User;
 	requires: Partial<Record<Right, Right>>;
 	setup: boolean;
+	setup_owner_key: boolean;
 	today: string;
 	currency: string;
 	language: LanguagePreference;

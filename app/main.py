@@ -19,8 +19,16 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.routing import Route
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from . import __version__, auth, docs, tokens, twofactor
-from .db import Problem, connection, initialize, preferences, tick, today_local
+from . import __version__, activation, auth, docs, tokens, twofactor
+from .db import (
+    Problem,
+    connection,
+    database_path,
+    initialize,
+    preferences,
+    tick,
+    today_local,
+)
 from .mcp_api import MCP
 from .models import Input
 from .results import User, responses
@@ -57,7 +65,7 @@ class Guard:
     def __init__(
         self,
         app: ASGIApp,
-        digest: str,
+        digest: str | None,
         private: Path,
         public_host: str,
     ):
@@ -203,10 +211,10 @@ def endpoint(name: str, model: type[Input]) -> Callable[..., Result]:
 
 
 def create_app() -> FastAPI:
-    private = Path(os.environ.get("WORKTASK_DB", "/data/worktask.sqlite3"))
-    digest = os.environ.get("WORKTASK_TOKEN_SHA256", "")
-    if len(digest) != 64 or any(c not in "0123456789abcdef" for c in digest):
-        raise RuntimeError("Run scripts/start.sh to provision a 27G Freelance token")
+    private = database_path()
+    digest = os.environ.get("WORKTASK_TOKEN_SHA256")
+    if digest is not None and not re.fullmatch("[0-9a-f]{64}", digest):
+        raise RuntimeError("Invalid WORKTASK_TOKEN_SHA256")
     public_host = configured_host()
     mcp = MCP(private, public_host)
 
@@ -275,6 +283,7 @@ def create_app() -> FastAPI:
             settings = preferences(db)
         return {
             "setup": setup,
+            "setup_owner_key": setup and digest is not None,
             "user": user,
             "today": today_local().isoformat(),
             "currency": settings["currency"] if user else "MDL",
@@ -299,6 +308,8 @@ def create_app() -> FastAPI:
             dummy,
             getattr(request.state, "actor", None),
         )
+        if user.id == 1 and request.url.path in ("/session/activate", "/session/setup"):
+            activation.clear_cache()
         twofactor.set_session_cookie(request, response, sid)
         return info(user)
 

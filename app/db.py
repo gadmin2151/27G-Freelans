@@ -1,3 +1,4 @@
+import os
 import sqlite3
 from calendar import monthrange
 from collections.abc import Iterator
@@ -9,6 +10,10 @@ from zoneinfo import ZoneInfo
 SCHEMA_VERSION = 11
 ZONE = ZoneInfo("Europe/Chisinau")
 SCHEMA = Path(__file__).with_name("schema.sql")
+
+
+def database_path() -> Path:
+    return Path(os.environ.get("WORKTASK_DB", "/data/worktask.sqlite3"))
 
 
 def today_local() -> date:

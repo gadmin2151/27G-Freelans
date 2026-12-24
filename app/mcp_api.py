@@ -13,6 +13,7 @@ from pydantic import ValidationError
 from starlette.types import Receive, Scope, Send
 
 from . import __version__, prompts
+from .attachments import MAX_BODY
 from .auth import Principal
 from .db import Problem, connection, document_language
 from .models import Mutation
@@ -113,7 +114,7 @@ class MCP:
             app=server,
             stateless=True,
             json_response=True,
-            max_request_body_size=65536,
+            max_request_body_size=MAX_BODY,
             security_settings=TransportSecuritySettings(
                 allowed_hosts=hosts,
                 allowed_origins=origins,

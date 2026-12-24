@@ -16,6 +16,7 @@ from cryptography.hazmat.primitives.kdf.argon2 import Argon2id
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
 from . import models as m
+from .audit import log_event
 from .db import Problem, connection
 from .results import User
 
@@ -43,10 +44,20 @@ RULES = {
     "save_user": "admin",
     "set_user_token": "admin",
 }
+# Package tools need a second grant, including when advertised by MCP.
+ADDITIONAL_RULES = {
+    "list_time_packs": "subscriptions.read",
+    "save_time_pack": "subscriptions.write",
+    "list_pack_entries": "subscriptions.read",
+    "record_pack_time": "subscriptions.read",
+    "bill_pack_time": "subscriptions.read",
+}
 REQUIRES = {
     "companies.write": "companies.read",
     "works.read": "companies.read",
     "works.write": "works.read",
+    "attachments.read": "works.read",
+    "attachments.write": "attachments.read",
     "subscriptions.read": "companies.read",
     "subscriptions.write": "subscriptions.read",
     "payments.read": "works.read",
@@ -133,15 +144,19 @@ class Principal:
     token: str | None = field(default=None, repr=False)
     key_id: int | None = None
     scopes: frozenset[str] = frozenset()
+    channel: str = "api"
 
     def can(self, name: str) -> bool:
         if RULES.get(name) == "authenticated":
             return True
-        if self.key_id is not None and RULES.get(name) not in self.scopes:
+        if name not in RULES:
             return False
-        return name in RULES and (
-            self.user.admin or RULES[name] in self.user.permissions
-        )
+        required = {RULES[name]}
+        if name in ADDITIONAL_RULES:
+            required.add(ADDITIONAL_RULES[name])
+        if self.key_id is not None and not required.issubset(self.scopes):
+            return False
+        return self.user.admin or required.issubset(self.user.permissions)
 
     def check(self, db: sqlite3.Connection, name: str) -> None:
         # Recheck inside the transaction, including writes queued during revocation.
@@ -182,7 +197,7 @@ def authenticate(
                 return None
             hashed = digest(secret)
             if master and secrets.compare_digest(hashed, master):
-                return Principal(account(db, 1))
+                return Principal(account(db, 1), channel=channel)
             if secret.startswith("wt4."):
                 now = int(time())
                 key = db.execute(
@@ -203,12 +218,15 @@ def authenticate(
                 return Principal(
                     user,
                     key_id=key["id"],
+                    channel=channel,
                     scopes=frozenset(json.loads(key["permissions"])),
                 )
             row = db.execute(
                 f"SELECT {PUBLIC} FROM users WHERE token_hash=? AND active=1", (hashed,)
             ).fetchone()
-            return Principal(public(row), token=hashed) if row else None
+            return (
+                Principal(public(row), token=hashed, channel=channel) if row else None
+            )
         hashed = digest(sid)
         row = db.execute(
             f"SELECT {PUBLIC} FROM users WHERE active=1 AND id=(SELECT user_id FROM sessions WHERE digest=? AND expires>?)",
@@ -224,7 +242,12 @@ def needs_setup(path: Path) -> bool:
 
 def end_session(path: Path, sid: str) -> None:
     with connection(path) as db:
-        db.execute("DELETE FROM sessions WHERE digest=?", (digest(sid),))
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute(
+            "DELETE FROM sessions WHERE digest=? RETURNING user_id", (digest(sid),)
+        ).fetchone()
+        if row:
+            log_event(db, "logout", row["user_id"])
 
 
 def sign_in(
@@ -305,6 +328,14 @@ def sign_in(
                        version=version+1 WHERE id=?""",
                 (password_hash, ident),
             )
+        event = (
+            "change_password"
+            if isinstance(credentials, Change)
+            else "login"
+            if isinstance(credentials, Login)
+            else "activate_account"
+        )
+        log_event(db, event, ident)
         return account(db, ident), create_session(db, ident, sid)
 
 

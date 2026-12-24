@@ -204,6 +204,7 @@ def enable(request: Request, response: Response, data: Enable) -> dict[str, list
             "INSERT INTO recovery_codes(user_id,digest) VALUES (?,?)",
             ((ident, auth.digest(c)) for c in codes),
         )
+        auth.log_event(db, "enable_2fa", ident)
         rotate(db, ident, request, response)
     return {"codes": ["-".join(re.findall(".{5}", c)) for c in codes]}
 
@@ -214,5 +215,6 @@ def disable(request: Request, response: Response, data: Proof) -> dict[str, bool
         ident = actor.user.id
         verify_code(db, request.state.database, ident, data.otp)
         db.execute("DELETE FROM totp WHERE user_id=?", (ident,))
+        auth.log_event(db, "disable_2fa", ident)
         rotate(db, ident, request, response)
     return {"has_2fa": False}

@@ -5,7 +5,7 @@ from typing import Any
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
-from . import auth
+from . import auth, devices, portal, timepacks
 
 DESCRIPTION = """
 Панель → **API и MCP** → **Новый токен**. Выберите доступ к API, затем в **Authorize**
@@ -30,6 +30,24 @@ ACCESS = "Администрирование"
 PERIOD = {"from_month": "2026-01", "to_month": "2026-03"}
 DATES = {"payer_id": 2, "from_date": "2026-01-01", "to_date": "2026-01-31"}
 CATALOG: dict[str, tuple[str, str, dict[str, Any]]] = {
+    **devices.CATALOG,
+    **timepacks.CATALOG,
+    **portal.CATALOG,
+    "list_audit": (ACCESS, "Журнал действий", {"limit": 25}),
+    "global_search": ("Поиск", "Глобальный поиск с учётом прав", {"query": "POS"}),
+    "list_attachments": (WORK, "Вложения чека", {"work_id": 1}),
+    "add_attachment": (
+        WORK,
+        "Прикрепить файл до 5 МБ",
+        {
+            "work_id": 1,
+            "name": "contract.pdf",
+            "category": "contract",
+            "content_base64": "JVBERi0xLjcKJSVFT0YK",
+        },
+    ),
+    "download_attachment": (WORK, "Скачать вложение", {"work_id": 1, "id": 1}),
+    "remove_attachment": (WORK, "Удалить вложение", {"work_id": 1, "id": 1}),
     "get_settings": (ACCESS, "Получить язык, валюту и версию настроек", {}),
     "save_settings": (
         ACCESS,
@@ -162,7 +180,7 @@ ERRORS: dict[int | str, dict[str, Any]] = {
         403: "Недостаточно прав",
         404: "Запись не найдена",
         409: "Изменились данные или нарушены условия операции",
-        413: "Запрос больше 64 КиБ",
+        413: "Превышен размер запроса. Для вложений допустим файл до 5 МиБ.",
         422: "Ошибка в полях запроса",
         503: "База временно занята",
     }.items()

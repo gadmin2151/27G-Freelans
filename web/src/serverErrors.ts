@@ -1,6 +1,30 @@
+import { deviceErrors } from "./devicesMessages";
 import { locale, translator } from "./i18n";
+import { timeErrors } from "./timeMessages";
 
 const messages = {
+	...deviceErrors,
+	...timeErrors,
+	"Проверьте имя и формат вложения": [
+		"Verificați numele și formatul fișierului",
+		"Check file name and format",
+	],
+	"Не удалось прочитать вложение": [
+		"Fișierul nu poate fi citit",
+		"Unable to read attachment",
+	],
+	"Размер файла до 5 МБ": [
+		"Dimensiunea maximă este de 5 MB",
+		"The maximum file size is 5 MB",
+	],
+	"К чеку можно прикрепить до 12 файлов": [
+		"Până la 12 fișiere per factură",
+		"Up to 12 files per invoice",
+	],
+	"Этот файл уже прикреплён": [
+		"Fișierul este deja atașat",
+		"This file is already attached",
+	],
 	"Введите минимум 12 символов без крайних пробелов": [
 		"Introduceți cel puțin 12 caractere, fără spații la început sau la sfârșit",
 		"Enter at least 12 characters without leading or trailing spaces",

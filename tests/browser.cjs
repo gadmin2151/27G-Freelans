@@ -161,6 +161,15 @@ async function test() {
 		await amount(owed, "0");
 		await debts.getByText("Неоплаченных чеков нет").waitFor();
 		await shot("empty");
+		for (const [section, action] of [
+			["Таймер и пакеты", "Новый таймер"],
+			["Реестр лицензий", "Добавить устройство"],
+			["Кабинеты", "Создать ссылку"],
+		]) {
+			await button(section).click();
+			await button(action).waitFor();
+		}
+		await button("Обзор").click();
 		await button("Свернуть меню").click();
 		await button("Развернуть меню").click();
 		await button("Пользователи").click();
@@ -258,6 +267,46 @@ async function test() {
 		await submit();
 		await dialog.getByText(/999,60/).waitFor();
 		await shot("details");
+		const documentName = "demo-contract.pdf";
+		const payload = Buffer.from("%PDF-1.7\n% demo fixture\n%%EOF");
+		await dialog.locator("input[type=file]").setInputFiles({
+			name: documentName,
+			mimeType: "application/pdf",
+			buffer: payload,
+		});
+		await dialog.getByText(documentName, { exact: true }).waitFor();
+		const [download] = await Promise.all([
+			page.waitForEvent("download"),
+			button(`Скачать ${documentName}`).click(),
+		]);
+		assert.equal(download.suggestedFilename(), documentName);
+		assert.deepEqual(fs.readFileSync(await download.path()), payload);
+		await mobile("files-mobile");
+		await page.keyboard.press("Escape");
+		await page.keyboard.press("Control+k");
+		await dialog.getByRole("searchbox").fill("demo-contract");
+		await dialog.getByRole("button", { name: /demo-contract/ }).click();
+		await dialog.getByText(documentName, { exact: true }).waitFor();
+		await button(`Удалить ${documentName}`).click();
+		await button("Удалить").click();
+		await dialog
+			.getByText(documentName, { exact: true })
+			.waitFor({ state: "detached" });
+		await page.keyboard.press("Escape");
+		await button("Журнал действий").click();
+		await page
+			.getByLabel("Все действия", { exact: true })
+			.selectOption("add_attachment");
+		await page
+			.locator(".audit-panel tbody")
+			.getByText("Добавлено вложение")
+			.waitFor();
+		await shot("audit");
+		await mobile("audit-mobile");
+		await page.locator(".audit-panel tbody button").first().click();
+		await dialog
+			.getByText("Работа через посредника", { exact: true })
+			.waitFor();
 		await page.keyboard.press("Escape");
 		await button("Обзор").click();
 		await amount(owed, "999,60");

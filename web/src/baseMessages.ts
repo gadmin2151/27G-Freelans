@@ -1,6 +1,19 @@
 import { translator } from "./i18n";
 
 export const t = translator({
+	"Таймер и пакеты": ["Timp și pachete", "Timer and hours"],
+	"Реестр лицензий": ["Registru licențe", "License registry"],
+	Кабинеты: ["Portaluri", "Client portals"],
+	"Журнал действий": ["Jurnal de activitate", "Activity log"],
+	"Просмотр вложений": ["Vizualizarea fișierelor", "View attachments"],
+	"Добавление и удаление вложений": [
+		"Adăugarea și ștergerea fișierelor",
+		"Add and remove attachments",
+	],
+	"Просмотр журнала действий": [
+		"Vizualizarea jurnalului de activitate",
+		"View activity log",
+	],
 	"Просмотр компаний и остатков": [
 		"Vizualizarea companiilor și a soldurilor",
 		"View companies and balances",

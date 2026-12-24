@@ -10,22 +10,27 @@ import {
 	ChevronsUpDown,
 	CircleUserRound,
 	ClipboardList,
+	ContactRound,
+	History,
 	LayoutDashboard,
 	LoaderCircle,
 	Menu,
+	MonitorSmartphone,
 	PanelLeftClose,
 	PanelLeftOpen,
 	Plus,
 	Repeat2,
 	Settings2,
+	Timer,
 	UsersRound,
 	Wallet,
 	X,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { SignIn, Users } from "./access";
+import { Audit, GlobalSearch } from "./activity";
 import { t } from "./baseMessages";
 import { Connect } from "./connect";
 import {
@@ -52,32 +57,84 @@ import { Modal } from "./edit";
 import { Overview } from "./overview";
 import { Reports } from "./reports";
 import { Settings } from "./settings";
+import { TimePacks, TimerButton } from "./timepacks";
 import { Companies, Payments, Subscriptions, Works } from "./worklist";
 import "./style.css";
 import "./access.css";
 import "./motion.css";
+import "./activity.css";
+
+function RetryPage() {
+	return (
+		<div className="empty" role="alert">
+			<button className="link" type="button" onClick={() => location.reload()}>
+				{t("Обновить страницу")}
+			</button>
+		</div>
+	);
+}
+function LoadingPage() {
+	return (
+		<div className="empty" role="status">
+			<LoaderCircle className="spin" />
+			{t("Загрузка…")}
+		</div>
+	);
+}
+const Devices = lazy(() =>
+	import("./devices").then(
+		({ Devices }) => ({ default: Devices }),
+		() => ({ default: RetryPage }),
+	),
+);
+const PortalAdmin = lazy(() =>
+	import("./portal").then(
+		({ PortalAdmin }) => ({ default: PortalAdmin }),
+		() => ({ default: RetryPage }),
+	),
+);
+const PortalView = lazy(() =>
+	import("./portal").then(
+		({ PortalView }) => ({ default: PortalView }),
+		() => ({ default: RetryPage }),
+	),
+);
 
 const pages = {
 	overview: { icon: LayoutDashboard, label: "Обзор", view: Overview },
 	works: { icon: ClipboardList, label: "Работы и чеки", view: Works },
+	time: { icon: Timer, label: "Таймер и пакеты", view: TimePacks },
 	companies: { icon: Building2, label: "Компании", view: Companies },
 	subscriptions: { icon: Repeat2, label: "Подписки", view: Subscriptions },
+	devices: { icon: MonitorSmartphone, label: "Реестр лицензий", view: Devices },
 	payments: { icon: Wallet, label: "Оплаты", view: Payments },
 	reports: { icon: ChartNoAxesCombined, label: "Отчёты", view: Reports },
+	portal: { icon: ContactRound, label: "Кабинеты", view: PortalAdmin },
+	audit: { icon: History, label: "Журнал действий", view: Audit },
 	users: { icon: UsersRound, label: "Пользователи", view: Users },
 	settings: { icon: Settings2, label: "Настройки", view: Settings },
 	connect: { icon: Cable, label: "API и MCP", view: Connect },
 } as const;
 function available(page: Page, user: User) {
 	if (page === "connect") return true;
-	if (page === "users" || page === "settings") return user.admin;
+	if (page === "users" || page === "settings" || page === "portal")
+		return user.admin;
+	if (page === "time") return user.permissions.includes("works.write");
+	if (page === "devices")
+		return user.permissions.includes("subscriptions.read");
 	return user.permissions.includes(
 		page === "overview" ? "reports.read" : (`${page}.read` as Right),
 	);
 }
-function currentPage(): Page {
+function currentNav(): Nav {
 	const key = location.hash.slice(1);
-	return Object.hasOwn(pages, key) ? (key as Page) : "overview";
+	const device = /^devices\/([1-9]\d{0,15})$/.exec(key);
+	if (device && Number.isSafeInteger(Number(device[1])))
+		return { page: "devices", filter: { device_id: Number(device[1]) } };
+	return {
+		page: Object.hasOwn(pages, key) ? (key as Page) : "overview",
+		filter: {},
+	};
 }
 function DateNav() {
 	const { month, setMonth, session } = useStore();
@@ -201,13 +258,27 @@ function Layout() {
 				? can("payments.write")
 				: page === "subscriptions"
 					? can("subscriptions.write")
-					: !["users", "connect", "settings"].includes(page) &&
-						can("works.write");
+					: ![
+							"users",
+							"connect",
+							"settings",
+							"devices",
+							"time",
+							"audit",
+							"portal",
+						].includes(page) && can("works.write");
 	const { view: View, label } = pages[page];
 	const dateVisible =
-		!["connect", "settings", "companies", "subscriptions", "users"].includes(
-			page,
-		) && !(page === "works" && nav.all);
+		![
+			"connect",
+			"settings",
+			"companies",
+			"subscriptions",
+			"users",
+			"devices",
+			"portal",
+			"audit",
+		].includes(page) && !(page === "works" && nav.all);
 	const add =
 		page === "companies"
 			? t("Добавить компанию")
@@ -333,6 +404,10 @@ function Layout() {
 						<Menu />
 					</button>
 					<h1>{t(label)}</h1>
+					<div className="quick-tools">
+						{can("companies.read") && <GlobalSearch />}
+						{can("works.write") && <TimerButton />}
+					</div>
 					<div className="head-actions">
 						{dateVisible && <DateNav />}
 						{allowAdd && (
@@ -348,9 +423,18 @@ function Layout() {
 						)}
 					</div>
 				</header>
-				<View
-					key={page === "reports" || page === "overview" ? page : page + month}
-				/>
+				<Suspense fallback={<LoadingPage />}>
+					<View
+						key={
+							page === "reports" || page === "overview"
+								? page
+								: page +
+									month +
+									(nav.filter.search ?? "") +
+									(nav.filter.company_id ?? "")
+						}
+					/>
+				</Suspense>
 			</main>
 		</div>
 	);
@@ -365,14 +449,14 @@ function Dashboard({
 	const [month, setMonth] = useState(session.today.slice(0, 7));
 	const [version, setVersion] = useState(0);
 	const [companies, setCompanies] = useState<Company[]>([]);
-	const [nav, setNav] = useState<Nav>({ page: currentPage(), filter: {} });
+	const [nav, setNav] = useState<Nav>(currentNav);
 	const [modal, open] = useState<ModalState>(null);
 	const [notice, notify] = useState("");
 	const [error, setError] = useState("");
 	const can = (key: Right) => session.user.permissions.includes(key);
 	useEffect(() => {
 		function pop() {
-			setNav({ page: currentPage(), filter: {} });
+			setNav(currentNav());
 			open(null);
 		}
 		window.addEventListener("popstate", pop);
@@ -380,7 +464,15 @@ function Dashboard({
 	}, []);
 	const companyPicker =
 		can("companies.read") &&
-		(["works", "subscriptions", "reports", "payments"].includes(nav.page) ||
+		([
+			"works",
+			"subscriptions",
+			"reports",
+			"payments",
+			"time",
+			"devices",
+			"portal",
+		].includes(nav.page) ||
 			["work", "subscription"].includes(modal?.type ?? "") ||
 			(!available(nav.page, session.user) && can("works.read")));
 	const [companyVersion, invalidate] = useState(0);
@@ -409,8 +501,12 @@ function Dashboard({
 	}
 	function go(page: Page, filter: Filter = {}, all = false) {
 		if (!available(page, session.user)) return;
-		if (page !== nav.page) {
-			history.pushState(null, "", `#${page}`);
+		const hash =
+			page === "devices" && filter.device_id
+				? `#devices/${filter.device_id}`
+				: `#${page}`;
+		if (location.hash !== hash) {
+			history.pushState(null, "", hash);
 			window.scrollTo(0, 0);
 		}
 		setNav({ page, filter, all });
@@ -545,4 +641,18 @@ function App() {
 	);
 }
 const root = document.getElementById("root");
-if (root) createRoot(root).render(<App />);
+if (root) {
+	const guest = location.hash.startsWith("#portal=");
+	window.addEventListener("hashchange", () => {
+		if (guest || location.hash.startsWith("#portal=")) location.reload();
+	});
+	createRoot(root).render(
+		guest ? (
+			<Suspense fallback={<LoadingPage />}>
+				<PortalView />
+			</Suspense>
+		) : (
+			<App />
+		),
+	);
+}

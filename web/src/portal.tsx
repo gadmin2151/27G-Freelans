@@ -1,0 +1,889 @@
+import {
+	Check,
+	Copy,
+	Download,
+	Link2,
+	LoaderCircle,
+	RefreshCw,
+} from "lucide-react";
+import { useEffect, useState } from "react";
+import { t } from "./baseMessages";
+import {
+	api,
+	configureLanguage,
+	Dialog,
+	duration,
+	Empty,
+	fullDate,
+	type Kind,
+	kindNames,
+	type List,
+	Loading,
+	money,
+	Pager,
+	textError,
+	useMutation,
+	useQuery,
+	useStore,
+} from "./core";
+import { type LanguagePreference, language, locale } from "./i18n";
+import { p } from "./portalMessages";
+import { CompanySelect } from "./worklist";
+import "./portal.css";
+
+type Role = "client" | "payer";
+type ResponseType = "approved" | "comment";
+interface Link {
+	id: number;
+	company: string;
+	role: Role;
+	expires: number;
+	active: boolean;
+	revoked: number | null;
+	allow_statements: boolean;
+}
+interface Feedback {
+	id: number;
+	work_id: number;
+	title: string;
+	submitted: number;
+	company: string;
+	role: Role;
+	current: boolean;
+	message: string;
+	response: ResponseType;
+	link_id: number;
+}
+
+function stamp(seconds: number) {
+	return new Date(seconds * 1000).toLocaleString(locale, {
+		dateStyle: "medium",
+		timeStyle: "short",
+	});
+}
+const roleLabel = (role: Role) => p(role === "payer" ? "Плательщик" : "Клиент");
+
+function IssueLink({
+	initial,
+	close,
+	issued,
+}: {
+	initial?: number;
+	close: () => void;
+	issued: () => void;
+}) {
+	const { companies } = useStore();
+	const [company, setCompany] = useState(initial);
+	const [role, setRole] = useState<Role>("client");
+	const [docs, setDocs] = useState(false);
+	const [busy, setBusy] = useState(false);
+	const [error, setError] = useState("");
+	const [url, setUrl] = useState("");
+	const [copied, setCopied] = useState(false);
+	async function issue(form: HTMLFormElement) {
+		if (!company || busy) return;
+		setBusy(true);
+		setError("");
+		try {
+			const result = await api<{ token: string }>("issue_portal_link", {
+				company_id: company,
+				role,
+				days: Number(new FormData(form).get("days")),
+				allow_statements: role === "payer" && docs,
+			});
+			setUrl(`${location.origin}/#portal=${result.token}`);
+			issued();
+		} catch (e) {
+			setError(textError(e));
+		} finally {
+			setBusy(false);
+		}
+	}
+	async function copy() {
+		try {
+			await navigator.clipboard.writeText(url);
+			setCopied(true);
+			setError("");
+		} catch {
+			setError(p("Выделите и скопируйте ссылку вручную."));
+		}
+	}
+	return (
+		<Dialog
+			title={url ? p("Ссылка видна один раз") : p("Создать ссылку")}
+			close={() => {
+				if (!busy) close();
+			}}
+		>
+			{url ? (
+				<div className="form">
+					<strong className="wide">
+						{companies.find((item) => item.id === company)?.name} ·{" "}
+						{roleLabel(role)}
+					</strong>
+					<p className="wide note">
+						{p(
+							"Передайте ссылку только получателю. Все, у кого она есть, смогут открыть кабинет и отправить ответ.",
+						)}
+					</p>
+					<textarea
+						className="wide"
+						aria-label={p("Ссылки")}
+						rows={3}
+						readOnly
+						spellCheck={false}
+						autoComplete="off"
+						value={url}
+						onFocus={(e) => e.target.select()}
+					/>
+					{error && (
+						<p className="error wide" role="alert">
+							{error}
+						</p>
+					)}
+					<div className="footer wide">
+						<button type="button" className="secondary" onClick={close}>
+							{p("Готово")}
+						</button>
+						<button type="button" className="primary" onClick={copy}>
+							{copied ? <Check size={17} /> : <Copy size={17} />}
+							{copied ? p("Скопировано") : p("Скопировать")}
+						</button>
+					</div>
+				</div>
+			) : (
+				<form
+					className="form"
+					onSubmit={(e) => {
+						e.preventDefault();
+						void issue(e.currentTarget);
+					}}
+				>
+					<div className="field wide">
+						{p("Выберите компанию")}
+						<CompanySelect
+							placeholder={p("Выберите компанию")}
+							required
+							value={company}
+							set={setCompany}
+							disabled={busy}
+						/>
+					</div>
+					<label>
+						{p("Роль")}
+						<select
+							value={role}
+							disabled={busy}
+							onChange={(e) => {
+								setRole(e.target.value === "client" ? "client" : "payer");
+								setDocs(false);
+							}}
+						>
+							<option value="client">{p("Клиент")}</option>
+							<option value="payer">{p("Плательщик")}</option>
+						</select>
+					</label>
+					<label>
+						{p("Срок в днях")}
+						<input
+							name="days"
+							type="number"
+							disabled={busy}
+							required
+							min={1}
+							max={90}
+							defaultValue={7}
+						/>
+					</label>
+					<p className="note wide">
+						{role === "client"
+							? p(
+									"Все выполненные работы и время для этого клиента без цен, платежей и данных посредников.",
+								)
+							: p(
+									"Все работы этого плательщика, имена клиентов, начисления, остатки и история оплат.",
+								)}
+					</p>
+					{role === "payer" && (
+						<label className="check wide">
+							<input
+								type="checkbox"
+								disabled={busy}
+								checked={docs}
+								onChange={(e) => setDocs(e.target.checked)}
+							/>
+							{p("Разрешить скачивание отправленных актов сверки")}
+						</label>
+					)}
+					{error && (
+						<p className="error wide" role="alert">
+							{error}
+						</p>
+					)}
+					<div className="footer wide">
+						<button
+							type="button"
+							disabled={busy}
+							className="secondary"
+							onClick={close}
+						>
+							{p("Отмена")}
+						</button>
+						<button
+							type="submit"
+							disabled={busy || !company}
+							className="primary"
+						>
+							{p("Создать ссылку")}
+						</button>
+					</div>
+				</form>
+			)}
+		</Dialog>
+	);
+}
+
+export function PortalAdmin() {
+	const { open, refresh } = useStore();
+	const [company, setCompany] = useState<number>();
+	const [offset, page] = useState(0);
+	const [feedback, showFeedback] = useState(false);
+	const [issuing, showIssue] = useState(false);
+	const [target, revoke] = useState<Link>();
+	const { busy, error, run } = useMutation();
+	const query = useQuery<List<Link | Feedback>>(
+		feedback ? "list_portal_feedback" : "list_portal_links",
+		{ company_id: company, offset },
+	);
+	function choose(v: boolean) {
+		showFeedback(v);
+		page(0);
+	}
+	return (
+		<div className="panel guest-list">
+			<div className="tools">
+				<div className="segments">
+					<button
+						type="button"
+						aria-pressed={!feedback}
+						onClick={() => choose(false)}
+					>
+						{p("Ссылки")}
+					</button>
+					<button
+						type="button"
+						aria-pressed={feedback}
+						onClick={() => choose(true)}
+					>
+						{p("Ответы")}
+					</button>
+				</div>
+				<CompanySelect
+					placeholder={p("Все компании")}
+					value={company}
+					set={(id) => {
+						setCompany(id);
+						page(0);
+					}}
+				/>
+				<button
+					type="button"
+					className="icon"
+					aria-label={p("Обновить")}
+					onClick={() => refresh()}
+				>
+					<RefreshCw />
+				</button>
+				<button
+					type="button"
+					className="primary"
+					onClick={() => showIssue(true)}
+				>
+					<Link2 size={17} />
+					{p("Создать ссылку")}
+				</button>
+			</div>
+			{!query.result ? (
+				<Loading error={query.error} />
+			) : (
+				<>
+					{!query.result.items.length && (
+						<Empty>{feedback ? p("Нет ответов") : p("Нет ссылок")}</Empty>
+					)}
+					{query.result.items.map((r) => (
+						<div className="guest-row" key={r.id}>
+							<div className="guest-main">
+								<strong>{r.company}</strong>
+								<div className="hint">
+									{roleLabel(r.role)} · #{"link_id" in r ? r.link_id : r.id}
+								</div>
+							</div>
+							{"response" in r ? (
+								<>
+									<div className="guest-main">
+										<div>
+											{r.title} · {stamp(r.submitted)}
+										</div>
+										<strong>
+											{r.response === "approved"
+												? p("Работа подтверждена")
+												: p("Замечание")}
+										</strong>
+										{r.message && <p className="note">{r.message}</p>}
+										{!r.current && (
+											<span className="hint"> · {p("Предыдущая версия")}</span>
+										)}
+									</div>
+									<button
+										className="link"
+										type="button"
+										onClick={() => open({ type: "details", id: r.work_id })}
+									>
+										{p("Открыть чек")} #{r.work_id}
+									</button>
+								</>
+							) : (
+								<>
+									<div className="guest-main">
+										<div>
+											{p("Доступ до {date}", { date: stamp(r.expires) })}
+										</div>
+										{r.allow_statements && (
+											<span className="hint">{p("Акты сверки")} · PDF</span>
+										)}
+									</div>
+									{r.active ? (
+										<button
+											className="secondary"
+											type="button"
+											onClick={() => revoke(r)}
+										>
+											{p("Отозвать")}
+										</button>
+									) : (
+										<span className="status void">
+											{r.revoked ? p("Отозвана") : p("Срок истёк")}
+										</span>
+									)}
+								</>
+							)}
+						</div>
+					))}
+					<Pager data={query.result} onPage={page} />
+				</>
+			)}
+			{issuing && (
+				<IssueLink
+					initial={company}
+					close={() => showIssue(false)}
+					issued={() => {
+						choose(false);
+						refresh();
+					}}
+				/>
+			)}
+			{target && (
+				<Dialog title={p("Отозвать ссылку?")} close={() => revoke(undefined)}>
+					<div className="details">
+						<p>
+							{target.company} · {roleLabel(target.role)} · #{target.id}
+						</p>
+						{error && (
+							<p className="error" role="alert">
+								{error}
+							</p>
+						)}
+						<div className="footer">
+							<button
+								className="secondary"
+								type="button"
+								onClick={() => revoke(undefined)}
+							>
+								{p("Отмена")}
+							</button>
+							<button
+								className="primary"
+								type="button"
+								disabled={busy}
+								onClick={() =>
+									run(async (save) => {
+										await save("revoke_portal_link", { id: target.id });
+										revoke(undefined);
+										refresh();
+									})
+								}
+							>
+								{p("Отозвать")}
+							</button>
+						</div>
+					</div>
+				</Dialog>
+			)}
+		</div>
+	);
+}
+
+type Section = "works" | "payments" | "statements";
+interface GuestWork {
+	id: number;
+	version: number;
+	title: string;
+	work_date: string;
+	minutes: number;
+	kind: Kind;
+	response: ResponseType | null;
+	message: string | null;
+}
+interface BilledWork extends GuestWork {
+	client: string;
+	total_minor: number;
+	paid_minor: number;
+	due_date: string | null;
+}
+interface GuestPayment {
+	id: number;
+	paid_date: string;
+	amount_minor: number;
+	work_id: number;
+	title: string;
+	client: string;
+}
+interface GuestStatement {
+	id: number;
+	from_date: string;
+	to_date: string;
+	revision: number;
+	closing_minor: number;
+	currency: string;
+}
+interface GuestView
+	extends List<GuestWork | BilledWork | GuestPayment | GuestStatement> {
+	role: Role;
+	company: string;
+	language: LanguagePreference;
+	allow_statements: boolean;
+	expires: number;
+	currency?: string;
+	billed_minor?: number;
+	paid_minor?: number;
+}
+
+function unavailable() {
+	return p("Ссылка недоступна. Запросите новую ссылку у администратора.");
+}
+
+class GrantExpired extends Error {}
+async function guestPost<T>(
+	token: string,
+	endpoint: "view" | "respond" | "statement",
+	body: object,
+	signal?: AbortSignal,
+): Promise<T> {
+	if (!/^pt\.[A-Za-z0-9_-]{43}$/.test(token))
+		throw new GrantExpired(unavailable());
+	const timeout = AbortSignal.timeout(20000);
+	const res = await fetch(`/portal/${endpoint}`, {
+		method: "POST",
+		credentials: "omit",
+		cache: "no-store",
+		headers: {
+			"Content-Type": "application/json",
+			Authorization: `Portal ${token}`,
+		},
+		signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+		body: JSON.stringify(body),
+	});
+	if (res.status === 401) throw new GrantExpired(unavailable());
+	if (res.status === 404 || res.status === 409)
+		throw new Error(p("Данные изменились. Обновите страницу."));
+	if (!res.ok)
+		throw new Error(p("Не удалось выполнить запрос. Повторите попытку."));
+	return res.json();
+}
+
+function Reply({
+	item,
+	send,
+	busy,
+	error,
+	close,
+}: {
+	item: GuestWork;
+	send: (response: ResponseType, msg: string) => void;
+	busy: boolean;
+	error: string;
+	close: () => void;
+}) {
+	const [message, setMessage] = useState("");
+	return (
+		<Dialog title={p("Ответить")} close={close}>
+			<div className="form">
+				<strong className="wide">
+					{item.title} · {fullDate(item.work_date)}
+				</strong>
+				<p className="hint wide">
+					{p(
+						"Можно ответить один раз для этой версии работы. Ответ не изменит сумму и статус оплаты.",
+					)}
+				</p>
+				<label className="wide">
+					{p("Текст замечания")}
+					<textarea
+						rows={3}
+						maxLength={1000}
+						value={message}
+						disabled={busy}
+						onChange={(e) => setMessage(e.target.value)}
+					/>
+				</label>
+				{error && (
+					<p className="wide error" role="alert">
+						{error}
+					</p>
+				)}
+				<div className="footer wide">
+					<button
+						type="button"
+						className="secondary"
+						disabled={busy || !message.trim()}
+						onClick={() => send("comment", message.trim())}
+					>
+						{p("Оставить замечание")}
+					</button>
+					<button
+						type="button"
+						className="primary"
+						disabled={busy || !!message.trim()}
+						onClick={() => send("approved", "")}
+					>
+						{p("Подтвердить работу")}
+					</button>
+				</div>
+			</div>
+		</Dialog>
+	);
+}
+
+async function downloadStatement(token: string, id: number) {
+	const result = await guestPost<{ filename: string; pdf_base64: string }>(
+		token,
+		"statement",
+		{ id, language },
+	);
+	const file = Uint8Array.from(atob(result.pdf_base64), (char) =>
+		char.charCodeAt(0),
+	);
+	const a = document.createElement("a");
+	a.href = URL.createObjectURL(new Blob([file], { type: "application/pdf" }));
+	a.download = result.filename;
+	a.click();
+	setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+
+function GuestItem({
+	item,
+	currency,
+	busy,
+	download,
+	respond,
+}: {
+	item: GuestView["items"][number];
+	currency?: string;
+	busy: boolean;
+	download: (id: number) => void;
+	respond: (work: GuestWork) => void;
+}) {
+	if ("paid_date" in item)
+		return (
+			<>
+				<div className="guest-main">
+					<strong>{item.title}</strong>
+					<div className="hint">
+						{fullDate(item.paid_date)} · {item.client} · #{item.work_id}
+					</div>
+				</div>
+				<strong>
+					{money(item.amount_minor)} {currency}
+				</strong>
+			</>
+		);
+	if ("from_date" in item)
+		return (
+			<>
+				<div className="guest-main">
+					<strong>
+						{fullDate(item.from_date)} — {fullDate(item.to_date)} · #{item.id}
+					</strong>
+					<div className="hint">
+						{p("Остаток")} {money(item.closing_minor)} {item.currency}
+					</div>
+				</div>
+				<button
+					className="secondary"
+					type="button"
+					disabled={busy}
+					onClick={() => download(item.id)}
+				>
+					<Download size={17} />
+					PDF
+				</button>
+			</>
+		);
+	return (
+		<>
+			<div className="guest-main">
+				<strong>{item.title}</strong>
+				{"client" in item && <div>{item.client}</div>}
+				<div className="hint">
+					{fullDate(item.work_date)} · {kindNames[item.kind]}
+					{item.minutes > 0 && ` · ${duration(item.minutes)}`}
+				</div>
+				{item.response === "comment" && <p className="note">{item.message}</p>}
+			</div>
+			{"total_minor" in item && (
+				<div className="guest-charges">
+					<strong>
+						{money(item.total_minor)} {currency}
+					</strong>
+					<div className="hint">
+						{p("Остаток")} {money(item.total_minor - item.paid_minor)}{" "}
+						{currency}
+					</div>
+					{item.due_date && item.total_minor > item.paid_minor && (
+						<div className="hint">
+							{p("Срок оплаты")} {fullDate(item.due_date)}
+						</div>
+					)}
+				</div>
+			)}
+			{item.response ? (
+				<span
+					className={`status ${item.response === "approved" ? "paid" : "waiting"}`}
+				>
+					{item.response === "approved"
+						? p("Работа подтверждена")
+						: p("Замечание")}
+				</span>
+			) : (
+				<button
+					className="secondary"
+					type="button"
+					disabled={busy}
+					onClick={() => respond(item)}
+				>
+					{p("Ответить")}
+				</button>
+			)}
+		</>
+	);
+}
+
+export function PortalView() {
+	const [token] = useState(() => location.hash.slice("#portal=".length));
+	const [section, select] = useState<Section>("works");
+	const [offset, page] = useState(0);
+	const [data, show] = useState<GuestView>();
+	const [fetchError, fail] = useState("");
+	const [busy, setBusy] = useState(false);
+	const [error, setError] = useState("");
+	const [target, reply] = useState<GuestWork>();
+	const [version, reload] = useState(0);
+	function refresh() {
+		reload((v) => v + 1);
+	}
+	// biome-ignore lint/correctness/useExhaustiveDependencies: force refresh after replies or manual reload.
+	useEffect(() => {
+		const controller = new AbortController();
+		fail("");
+		show(undefined);
+		setError("");
+		reply(undefined);
+		guestPost<GuestView>(token, "view", { section, offset }, controller.signal)
+			.then((result) => {
+				if (controller.signal.aborted) return;
+				configureLanguage(result.language);
+				show(result);
+			})
+			.catch((e) => {
+				if (!controller.signal.aborted) fail(textError(e));
+			});
+		return () => controller.abort();
+	}, [token, section, offset, version]);
+	useEffect(() => {
+		if (!data) return;
+		function expire() {
+			if (data && Date.now() >= data.expires * 1000) {
+				show(undefined);
+				fail(unavailable());
+				reply(undefined);
+			}
+		}
+		const interval = setInterval(expire, 10000);
+		document.addEventListener("visibilitychange", expire);
+		return () => {
+			clearInterval(interval);
+			document.removeEventListener("visibilitychange", expire);
+		};
+	}, [data]);
+	async function act(fn: () => Promise<void>) {
+		if (busy) return;
+		setBusy(true);
+		setError("");
+		try {
+			await fn();
+		} catch (e) {
+			if (e instanceof GrantExpired) {
+				show(undefined);
+				fail(unavailable());
+				reply(undefined);
+			} else setError(textError(e));
+		} finally {
+			setBusy(false);
+		}
+	}
+	function send(response: ResponseType, message: string) {
+		if (target)
+			void act(async () => {
+				await guestPost(token, "respond", {
+					work_id: target.id,
+					version: target.version,
+					response,
+					message,
+				});
+				reply(undefined);
+				refresh();
+			});
+	}
+	function tab(id: Section, label: string) {
+		return (
+			<button
+				type="button"
+				disabled={busy}
+				aria-pressed={section === id}
+				onClick={() => {
+					select(id);
+					page(0);
+				}}
+			>
+				{label}
+			</button>
+		);
+	}
+	return (
+		<main className="guest-view">
+			<div className="guest-head">
+				<div className="guest-brand">
+					<img
+						width="36"
+						height="36"
+						src={new URL("./logo.svg", import.meta.url).href}
+						alt=""
+					/>
+					27G Freelance
+				</div>
+				{data && (
+					<>
+						<h1>{data.company}</h1>
+						<div>
+							{roleLabel(data.role)} ·{" "}
+							{p("Доступ до {date}", { date: stamp(data.expires) })}
+						</div>
+					</>
+				)}
+				{data?.billed_minor !== undefined && data.paid_minor !== undefined && (
+					<div className="guest-sums">
+						<div>
+							{p("Начислено")}
+							<strong>
+								{money(data.billed_minor)} {data.currency}
+							</strong>
+						</div>
+						<div>
+							{p("Оплачено")}
+							<strong>
+								{money(data.paid_minor)} {data.currency}
+							</strong>
+						</div>
+						<div>
+							{p("Остаток")}
+							<strong>
+								{money(data.billed_minor - data.paid_minor)} {data.currency}
+							</strong>
+						</div>
+					</div>
+				)}
+			</div>
+			{fetchError ? (
+				<div className="empty" role="alert">
+					{fetchError}
+					<button className="link" type="button" onClick={refresh}>
+						{t("Повторить")}
+					</button>
+				</div>
+			) : !data ? (
+				<div className="empty">
+					<LoaderCircle className="spin" />
+					{t("Загрузка…")}
+				</div>
+			) : (
+				<div className="panel guest-list">
+					<div className="tools">
+						{data.role === "payer" ? (
+							<div className="segments">
+								{tab("works", p("Выполненные работы"))}
+								{tab("payments", t("Оплаты"))}
+								{data.allow_statements && tab("statements", p("Акты сверки"))}
+							</div>
+						) : (
+							<h2>{p("Выполненные работы")}</h2>
+						)}
+						<button
+							type="button"
+							className="icon"
+							aria-label={p("Обновить")}
+							disabled={busy}
+							onClick={refresh}
+						>
+							<RefreshCw />
+						</button>
+					</div>
+					{!target && error && (
+						<p className="error" role="alert">
+							{error}
+						</p>
+					)}
+					{!data.items.length && <Empty>{p("Нет записей")}</Empty>}
+					{data.items.map((item) => (
+						<div className="guest-row" key={item.id}>
+							<GuestItem
+								item={item}
+								currency={data.currency}
+								busy={busy}
+								download={(id) => act(() => downloadStatement(token, id))}
+								respond={(work) => {
+									setError("");
+									reply(work);
+								}}
+							/>
+						</div>
+					))}
+					<Pager data={data} onPage={page} />
+				</div>
+			)}
+			{target && (
+				<Reply
+					item={target}
+					send={send}
+					busy={busy}
+					error={error}
+					close={() => {
+						if (!busy) {
+							reply(undefined);
+							setError("");
+						}
+					}}
+				/>
+			)}
+		</main>
+	);
+}

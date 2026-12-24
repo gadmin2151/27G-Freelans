@@ -91,6 +91,7 @@ class WorkRecord(ChargeRecord):
     work_date: date
     due_date: date | None
     minutes: int
+    pack_minutes: int = 0
     kind: m.Kind
     state: m.State
     total_minor: int

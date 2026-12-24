@@ -20,6 +20,10 @@ import { applyLanguage, type LanguagePreference, locale } from "./i18n";
 import { errorText } from "./serverErrors";
 
 export type Page =
+	| "time"
+	| "devices"
+	| "portal"
+	| "audit"
 	| "overview"
 	| "works"
 	| "companies"
@@ -37,6 +41,9 @@ function permissionNames() {
 		"companies.write": t("Изменение компаний"),
 		"works.read": t("Просмотр работ и сумм"),
 		"works.write": t("Изменение работ и чеков"),
+		"attachments.read": t("Просмотр вложений"),
+		"attachments.write": t("Добавление и удаление вложений"),
+		"audit.read": t("Просмотр журнала действий"),
 		"subscriptions.read": t("Просмотр подписок"),
 		"subscriptions.write": t("Управление подписками"),
 		"payments.read": t("История оплат"),
@@ -98,6 +105,7 @@ export interface Work extends Charge {
 	state: Stage;
 	kind: Kind;
 	minutes: number;
+	pack_minutes?: number;
 	total_minor: number;
 	paid_minor: number;
 	overdue: boolean;
@@ -180,6 +188,8 @@ export interface TotalList<T> extends List<T> {
 	totals: ColumnTotals;
 }
 export type Filter = {
+	device_id?: number;
+	search?: string;
 	user_id?: number;
 	company_id?: number;
 	client_id?: number;

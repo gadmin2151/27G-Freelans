@@ -1,5 +1,5 @@
 from datetime import date
-from typing import Annotated, Literal, Self
+from typing import Annotated, Literal, Self, get_args
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, model_validator
 
@@ -256,6 +256,9 @@ Permission = Literal[
     "companies.write",
     "works.read",
     "works.write",
+    "attachments.read",
+    "attachments.write",
+    "audit.read",
     "subscriptions.read",
     "subscriptions.write",
     "payments.read",
@@ -276,7 +279,9 @@ class UserSave(Save):
     name: str = Field(min_length=1, max_length=100)
     active: StrictBool = True
     admin: StrictBool = False
-    permissions: list[Permission] = Field(default_factory=list, max_length=11)
+    permissions: list[Permission] = Field(
+        default_factory=list, max_length=len(get_args(Permission))
+    )
     reset_password: StrictBool = False
 
 

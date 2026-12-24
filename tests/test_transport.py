@@ -576,6 +576,7 @@ async def test_personal_token_acl_and_revocation(
     async with mcp(transport, owner) as admin, mcp(transport, auth) as restricted:
         assert {t.name for t in (await restricted.list_tools()).tools} == {
             "list_companies",
+            "global_search",
             "get_settings",
         }
         assert "save_company" in {t.name for t in (await admin.list_tools()).tools}
@@ -680,3 +681,63 @@ async def test_global_language_shared_by_mcp_web_and_login(
             client, owner, "save_settings", {"version": 2, "language": "auto"}
         )
         assert (await guest.post("/session/start")).json()["language"] == "auto"
+
+
+async def test_scoped_search_attachment_and_audit(
+    client: httpx.AsyncClient, owner: dict[str, str], transport: httpx.ASGITransport
+) -> None:
+    import base64
+
+    await setup(client, owner)
+    await admin_op(client, owner, "save_company", {"name": "Demo"})
+    await admin_op(
+        client,
+        owner,
+        "save_work",
+        {
+            "title": "Demo",
+            "work_date": "2025-01-01",
+            "client_id": 1,
+            "price_minor": 50000,
+        },
+    )
+    upload = {
+        "work_id": 1,
+        "category": "contract",
+        "name": "Demo.pdf",
+        "content_base64": base64.b64encode(
+            b"%PDF-1.7\n" + b" " * 70000 + b"\n%%EOF"
+        ).decode(),
+    }
+    async with mcp(transport, owner) as session:
+        saved = await session.call_tool("add_attachment", upload)
+        assert not saved.isError and saved.structuredContent
+        key = saved.structuredContent["id"]
+    event = (await admin_op(client, owner, "list_audit", {"source": "mcp"}))["items"][0]
+    assert event["action"] == "add_attachment" and event["work_id"] == 1
+    doc = {"work_id": 1, "id": key}
+    assert (await admin_op(client, owner, "download_attachment", doc))[
+        "content_base64"
+    ] == upload["content_base64"]
+    assert (await admin_op(client, owner, "list_audit", {"source": "web"}))["items"][0][
+        "action"
+    ] == "activate_account"
+    reader = await admin_op(client, owner, "save_user", READER)
+    token = await admin_op(
+        client,
+        owner,
+        "set_user_token",
+        {"id": reader["user"]["id"], "version": reader["user"]["version"]},
+    )
+    account = bearer(token["token"])
+    results = await admin_op(client, account, "global_search", {"query": "demo"})
+    assert [r["kind"] for r in results["items"]] == ["company"]
+    for method, body in [
+        ("list_attachments", {"work_id": 1}),
+        ("download_attachment", doc),
+        ("remove_attachment", doc),
+        ("list_audit", {}),
+    ]:
+        assert (
+            await client.post(API + method, headers=account, json=body)
+        ).status_code == 403

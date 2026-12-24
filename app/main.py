@@ -19,7 +19,16 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.routing import Route
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from . import __version__, activation, auth, docs, tokens, twofactor
+from . import (
+    __version__,
+    activation,
+    attachments,
+    auth,
+    docs,
+    portal,
+    tokens,
+    twofactor,
+)
 from .db import (
     Problem,
     connection,
@@ -108,9 +117,11 @@ class Guard:
             and req.method != "GET"
         ):
             return await reject(403, "Недопустимый источник")
+        large = path == "/api/v1/add_attachment" or path.rstrip("/") == "/mcp"
+        length = int(headers.get("content-length", "0"))
         if req.method not in ("GET", "HEAD") and (
             headers.get("transfer-encoding")
-            or int(headers.get("content-length", "0")) > 65536
+            or length > (attachments.MAX_BODY if large else 65536)
         ):
             return await reject(413, "Превышен размер запроса")
         now = monotonic()
@@ -149,6 +160,8 @@ class Guard:
                 if setup:
                     self.failed.append(now)
                 return await reject(401, "Войдите в систему или проверьте токен")
+            if length > 65536 and not actor.can("add_attachment"):
+                return await reject(413, "Превышен размер запроса")
             if security and not actor.session:
                 return await reject(403, "Требуется вход через браузер")
             if actor.session and headers.get("x-worktask-user") != str(actor.user.id):
@@ -239,6 +252,7 @@ def create_app() -> FastAPI:
     )
     app.include_router(twofactor.router)
     app.include_router(tokens.router)
+    portal.mount(app, private)
     app.add_middleware(Guard, digest=digest, private=private, public_host=public_host)
     app.add_middleware(
         TrustedHostMiddleware,

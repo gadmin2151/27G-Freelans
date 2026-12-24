@@ -56,7 +56,7 @@ def issue(request: Request, data: Issue) -> dict[str, str]:
         twofactor.verify_code(db, request.state.database, actor.user.id, data.otp)
         token = "wt4." + secrets.token_urlsafe(32)
         now = int(time())
-        db.execute(
+        issued = db.execute(
             """INSERT INTO access_tokens(user_id,issued_by,name,digest,suffix,channel,
                   permissions,created,expires) VALUES (?,?,?,?,?,?,?,?,?)""",
             (
@@ -71,6 +71,7 @@ def issue(request: Request, data: Issue) -> dict[str, str]:
                 now + data.days * 86400,
             ),
         )
+        auth.log_event(db, "issue_token", actor.user.id, entity_id=issued.lastrowid)
     return {"token": token}
 
 
@@ -119,4 +120,5 @@ def revoke(request: Request, data: models.Detail) -> dict[str, bool]:
         )
         if not changed.rowcount:
             raise Problem("Токен недоступен или уже отозван", 404)
+        auth.log_event(db, "revoke_token", actor.user.id, entity_id=data.id)
     return {"revoked": True}

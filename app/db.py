@@ -7,7 +7,7 @@ from datetime import date, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-SCHEMA_VERSION = 11
+SCHEMA_VERSION = 16
 ZONE = ZoneInfo("Europe/Chisinau")
 SCHEMA = Path(__file__).with_name("schema.sql")
 

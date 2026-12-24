@@ -184,7 +184,9 @@ export function WorkTable({
 												money(w.price_minor) +
 												` ${currency}/${t("ч")}`
 											: kindNames[w.kind] +
-												(w.minutes ? ` · ${duration(w.minutes)}` : "")}
+												(w.minutes || w.pack_minutes
+													? ` · ${duration(w.minutes + (w.pack_minutes ?? 0))}`
+													: "")}
 									</small>
 								</td>
 								<td className="work-client">
@@ -431,6 +433,7 @@ function WorkResults({ filters }: { filters: Filter & { search: string } }) {
 }
 
 export function Companies() {
+	const { nav } = useStore();
 	const {
 		open,
 		go,
@@ -438,8 +441,8 @@ export function Companies() {
 		session: { currency },
 	} = useStore();
 	const showActions = can("reports.read") || can("companies.write");
-	const [search, setSearch] = useState("");
-	const [archived, setArchived] = useState(false);
+	const [search, setSearch] = useState(nav.filter.search ?? "");
+	const [archived, setArchived] = useState(!!nav.filter.search);
 	const [offset, setOffset] = useState(0);
 	const data = useQuery<TotalList<Company>>("list_companies", {
 		with_totals: true,
@@ -568,8 +571,11 @@ export function Companies() {
 	);
 }
 export function Subscriptions() {
-	const [search, setSearch] = useState("");
-	const [company, setCompany] = useState<number>();
+	const { nav } = useStore();
+	const [search, setSearch] = useState(nav.filter.search ?? "");
+	const [company, setCompany] = useState<number | undefined>(
+		nav.filter.company_id,
+	);
 	const [filter, setFilter] = useState("");
 	const [offset, setOffset] = useState(0);
 	const query = useSearch(search);

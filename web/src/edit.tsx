@@ -1,6 +1,7 @@
 import { CircleDollarSign, Copy, Pencil, Plus } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { Profile } from "./access";
+import { Attachments } from "./attachments";
 import {
 	type Company,
 	Dialog,
@@ -730,7 +731,7 @@ function Detail({ id }: { id: number }) {
 								: ""}
 						</dd>
 						<dt>{t("Время")}</dt>
-						<dd>{duration(w.minutes)}</dd>
+						<dd>{duration(w.minutes + (w.pack_minutes ?? 0))}</dd>
 						<dt>{t("Срок оплаты")}</dt>
 						<dd>{w.due_date ? fullDate(w.due_date) : t("Не задан")}</dd>
 						<dt>{t("Сумма")}</dt>
@@ -761,6 +762,7 @@ function Detail({ id }: { id: number }) {
 						)}
 					</dl>
 					{w.note && <p className="note">{w.note}</p>}
+					{can("attachments.read") && <Attachments work={w} />}
 					{!can("payments.read") ? null : payments.result ? (
 						payments.result.total > 0 && (
 							<>

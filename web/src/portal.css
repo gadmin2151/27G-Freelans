@@ -1,0 +1,100 @@
+main.guest-view {
+	width: min(1080px, 100%);
+	margin-inline: auto;
+	padding: clamp(12px, 3vw, 40px);
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--gap);
+}
+.guest-head {
+	border-radius: var(--radius);
+	padding: clamp(18px, 3vw, 32px);
+	background:
+		linear-gradient(90deg, var(--night) 30%, #201b3a88),
+		url("./horizon.svg") right center / auto 100% no-repeat,
+		var(--night);
+	color: #fff3de;
+	overflow-wrap: anywhere;
+}
+.guest-head h1 {
+	margin-bottom: 6px;
+}
+.guest-brand {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	font-weight: 650;
+	font-size: 16px;
+	margin-bottom: 22px;
+}
+.guest-sums {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 14px 44px;
+	margin-top: 20px;
+	color: #f3eedf;
+}
+.guest-sums strong {
+	color: #fff;
+	display: block;
+	font-size: clamp(16px, 2vw, 23px);
+}
+.guest-sums div:last-child strong {
+	color: var(--sun);
+}
+.guest-list .tools .primary,
+.guest-view .tools .icon {
+	margin-left: auto;
+}
+.guest-row {
+	display: flex;
+	align-items: center;
+	gap: 15px;
+	border-top: 1px solid var(--line);
+	padding: 16px var(--unit);
+	overflow-wrap: anywhere;
+}
+.guest-main {
+	min-width: 0;
+	flex: 1;
+}
+.guest-main .note {
+	margin-top: 6px;
+}
+.guest-charges {
+	text-align: right;
+}
+.guest-list .segments {
+	min-width: 0;
+	flex-wrap: wrap;
+}
+.guest-list .segments button {
+	flex: 1 1 auto;
+	min-width: min-content;
+}
+@media (min-width: 681px) {
+	.guest-list .segments button {
+		white-space: nowrap;
+		padding-inline: 14px;
+	}
+}
+@media (max-width: 680px) {
+	.guest-row {
+		flex-wrap: wrap;
+		gap: 10px 14px;
+	}
+	.guest-row .guest-main:first-child {
+		flex-basis: 100%;
+	}
+	.guest-row .guest-charges {
+		text-align: left;
+		flex: 1;
+		min-width: 130px;
+	}
+	.guest-view .tools .segments {
+		flex: 1;
+	}
+	.guest-list .tools select {
+		max-width: 100%;
+	}
+}

@@ -1,0 +1,200 @@
+.timer-shortcut {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	border: 1px solid var(--border);
+	color: var(--body);
+	border-radius: 9px;
+	min-width: 38px;
+	height: 38px;
+	padding: 0 9px;
+	font-size: 13px;
+	font-weight: 630;
+	gap: 7px;
+	background: white;
+}
+.timer-shortcut:hover,
+.timer-shortcut[data-running="true"] {
+	color: var(--accent-strong);
+	background: var(--accent-soft);
+	border-color: var(--sun);
+}
+.time-page,
+.time-stack,
+.time-plan,
+.time-summary,
+.time-entry,
+.time-option,
+.time-names,
+.time-clock {
+	display: grid;
+	gap: 12px;
+	min-width: 0;
+	grid-template-columns: minmax(0, 1fr);
+	overflow-wrap: anywhere;
+}
+.time-page {
+	gap: 26px;
+}
+.time-page small,
+.time-stack small,
+.time-form small,
+.time-cards p {
+	font-size: 13px;
+	color: var(--muted);
+}
+.time-page .segments button {
+	flex: 0 1 auto;
+	white-space: nowrap;
+}
+.time-bar,
+.time-row,
+.time-controls,
+.time-session,
+.time-zero {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px;
+	justify-content: space-between;
+}
+.time-controls {
+	justify-content: flex-start;
+	gap: 7px;
+}
+.time-meta,
+:where(.time-bar) .time-names {
+	flex: 1;
+	min-width: 140px;
+}
+.time-meta .link {
+	margin-top: 7px;
+	font-size: 12px;
+}
+.time-names,
+.time-clock,
+.time-entry,
+.time-option {
+	gap: 3px;
+}
+.time-names strong {
+	font-size: 16px;
+}
+.time-row,
+.time-session,
+.time-entry {
+	border-top: 1px solid var(--line);
+	padding-top: 12px;
+}
+.time-session {
+	font-size: 13px;
+}
+.time-clock {
+	margin-right: 12px;
+}
+.time-clock b {
+	font-size: 23px;
+	letter-spacing: -0.03em;
+}
+:where(.time-row[data-running="true"]) .time-clock b {
+	color: var(--teal);
+}
+.time-zero {
+	justify-content: center;
+	padding: 17px;
+	color: var(--muted);
+	text-align: center;
+}
+.time-row .error {
+	flex-basis: 100%;
+}
+.time-plan {
+	gap: 17px;
+	align-content: start;
+}
+.time-plan .time-bar {
+	gap: 5px;
+}
+.time-plan dl {
+	gap: 6px;
+	grid-template-columns: minmax(0, 1fr) auto;
+	font-size: 13px;
+}
+.time-cards {
+	display: grid;
+	gap: var(--gap);
+	grid-template-columns: repeat(auto-fit, minmax(min(365px, 100%), 1fr));
+}
+.time-quota {
+	font-size: 13px;
+}
+.time-quota progress {
+	display: block;
+	width: 100%;
+	height: 12px;
+	accent-color: var(--teal);
+	margin-top: 5px;
+}
+.time-quota[data-warning="true"] {
+	color: var(--accent);
+}
+.time-quota[data-warning="true"] progress {
+	accent-color: var(--coral);
+}
+.time-summary {
+	padding: 14px;
+	background: var(--accent-soft);
+	border-radius: 10px;
+	gap: 5px;
+}
+.time-summary b {
+	color: var(--accent-strong);
+}
+.time-option {
+	padding: 10px 12px;
+	text-align: left;
+	background: var(--surface);
+	border-radius: 7px;
+}
+.time-option:hover {
+	background: var(--accent-soft);
+}
+.time-entry .time-session {
+	padding-top: 3px;
+	border-top: none;
+}
+.time-plan .time-controls .link {
+	margin-left: auto;
+}
+@media (max-width: 1150px) {
+	.timer-shortcut span {
+		display: none;
+	}
+}
+@media (max-width: 710px) {
+	.timer-shortcut {
+		padding: 0 5px;
+		min-width: 33px;
+		height: 34px;
+	}
+	.time-controls {
+		flex-basis: 100%;
+	}
+	.time-row .secondary,
+	.time-row .primary,
+	.time-plan .secondary,
+	.time-plan .primary {
+		padding: 0 9px;
+		font-size: 12px;
+	}
+	.time-clock {
+		margin-right: 0;
+	}
+	.time-clock b {
+		font-size: 20px;
+	}
+	.time-form label,
+	.time-form .field {
+		grid-column: 1 / -1;
+	}
+}

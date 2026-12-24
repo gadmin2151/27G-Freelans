@@ -6,7 +6,18 @@ from datetime import date
 from pathlib import Path
 from typing import Any, get_args, get_type_hints
 
-from . import auth, insights, licenses, statements
+from . import (
+    attachments,
+    audit,
+    auth,
+    devices,
+    insights,
+    licenses,
+    portal,
+    search,
+    statements,
+    timepacks,
+)
 from . import models as m
 from .db import (
     Problem,
@@ -31,17 +42,38 @@ def operation[F: Handler](fn: F) -> F:
     return fn
 
 
+ACTOR_OPERATIONS = (
+    *attachments.OPERATIONS,
+    *devices.OPERATIONS,
+    *portal.OPERATIONS,
+    *timepacks.OPERATIONS,
+    search.global_search,
+)
+ACTOR_NAMES = {fn.__name__ for fn in ACTOR_OPERATIONS}
 for handler in (
     auth.list_users,
     auth.save_user,
     auth.set_user_token,
     insights.preview_allocation,
+    *ACTOR_OPERATIONS,
+    audit.list_audit,
     *licenses.OPERATIONS,
     *statements.OPERATIONS,
 ):
     operation(handler)
 auth.RULES.update(licenses.RULES)
 auth.RULES.update(statements.RULES)
+auth.RULES.update(attachments.RULES)
+auth.RULES.update(devices.RULES)
+auth.RULES.update(portal.RULES)
+auth.RULES.update(timepacks.RULES)
+responses.update(timepacks.RESPONSES)
+auth.RULES.update(global_search="companies.read", list_audit="audit.read")
+responses.update(attachments.RESPONSES)
+responses.update(devices.RESPONSES)
+responses.update(portal.RESPONSES)
+responses[search.Search] = search.Matches
+responses[audit.AuditQuery] = audit.Page[audit.Event]
 responses.update(licenses.RESPONSES)
 responses.update(statements.RESPONSES)
 responses[insights.Transfer] = insights.Proposal
@@ -69,8 +101,14 @@ def execute(
         if not writing:
             tick(path, today)
         with connection(path) as db:
-            db.execute("BEGIN IMMEDIATE" if writing else "BEGIN")
+            db.execute(
+                "BEGIN IMMEDIATE"
+                if writing or isinstance(data, attachments.Download)
+                else "BEGIN"
+            )
             actor.check(db, name)
+            if name in timepacks.RULES:
+                timepacks.authorize_timer(data, actor, db)
             if expected_currency is not None and expected_currency != currency(db):
                 raise Problem("Сменилась валюта. Обновите страницу")
             if writing:
@@ -107,13 +145,31 @@ def execute(
                             languages=list(get_args(m.LanguagePreference)),
                         )
                     return cached
-            if auth.RULES[name] == "admin":
-                value = handler(db, data, actor)
-            elif name in {"save_work", "cancel_work"}:
+            if name in ACTOR_NAMES or name in {"save_work", "cancel_work"}:
                 value = handler(db, data, today, actor=actor)
+            elif auth.RULES[name] == "admin":
+                value = handler(db, data, actor)
             else:
                 value = handler(db, data, today)
             result = responses[expected].model_validate(value).model_dump(mode="json")
+            if isinstance(data, m.Mutation):
+                audit.record_change(
+                    db,
+                    name,
+                    data,
+                    result,
+                    actor.user.id,
+                    "web" if actor.session else actor.channel,
+                )
+            elif isinstance(data, attachments.Download):
+                audit.log_event(
+                    db,
+                    name,
+                    actor.user.id,
+                    source="web" if actor.session else actor.channel,
+                    entity_id=data.id,
+                    work_id=data.work_id,
+                )
             if key:
                 db.execute(
                     "INSERT INTO requests VALUES(?,?,?)",
@@ -204,6 +260,8 @@ def save_subscription(
     previous = record(db, "subscriptions", data.id, data.version) if data.id else None
     payer = parties(db, data, previous if not data.active else None)
     quantity = data.quantity or (previous["quantity"] if previous else 1)
+    if previous and quantity < previous["quantity"]:
+        devices.check_capacity(db, previous["id"], quantity)
     location = data.location
     if location is None:
         location = previous["location"] if previous else ""
@@ -253,7 +311,7 @@ def save_subscription(
 
 
 def work_detail(db: sqlite3.Connection, ident: int, today: date) -> Result:
-    item = dict(record(db, "ledger", ident))
+    item = dict(record(db, "timed_ledger", ident))
     item["overdue"] = bool(
         item["state"] == "done"
         and item["paid_minor"] < item["total_minor"]
@@ -320,6 +378,7 @@ def save_work(
     if data.state == "done" and data.work_date > today:
         raise Problem("Для будущей даты выберите запланированную задачу", 422)
     if prev:
+        timepacks.check_work_edit(db, prev, data)
         if bool(prev["subscription_id"]) != (data.kind == "monthly"):
             raise Problem("Нельзя изменить связь чека с подпиской")
         if prev["subscription_id"] and (
@@ -608,11 +667,11 @@ def list_works(db: sqlite3.Connection, data: m.Works, today: date) -> Result:
     return page(
         db,
         data,
-        "SELECT *, " + LATE + " AS overdue FROM ledger",
+        "SELECT *, " + LATE + " AS overdue FROM timed_ledger",
         clause,
         "work_date DESC,id DESC",
         today,
-        aggregates="""sum(total_minor) AS total_minor, sum(minutes) AS minutes,
+        aggregates="""sum(total_minor) AS total_minor, sum(minutes+pack_minutes) AS minutes,
             sum(paid_minor) AS paid_minor,
             sum(total_minor) FILTER(WHERE state='done')-sum(paid_minor) AS outstanding_minor""",
         count_from=None if data.status else "works",
@@ -662,9 +721,9 @@ METRICS = """count(*) AS count, COALESCE(sum(minutes),0) AS minutes,
 
 REPORT = f"""WITH billed AS MATERIALIZED (
     SELECT client_id, client, payer_id, payer, kind, substr(work_date,1,7) AS month,
-           minutes, total_minor, total_minor-paid_minor AS balance,
+           minutes+pack_minutes AS minutes, total_minor, total_minor-paid_minor AS balance,
            julianday(:today)-julianday(due_date) AS age
-    FROM ledger {{filters}}
+    FROM timed_ledger {{filters}}
 ), summary AS (
     SELECT 'totals' AS section, NULL AS key, NULL AS name, {METRICS} FROM billed
     UNION ALL SELECT 'months', month, NULL, {METRICS} FROM billed GROUP BY month
@@ -795,7 +854,7 @@ def export_csv(db: sqlite3.Connection, data: m.Export, today: date) -> Result:
                 safe(row["client"]),
                 safe(row["payer"]),
                 kinds[row["kind"]],
-                row["minutes"],
+                row["minutes"] + row["pack_minutes"],
                 money(row["price_minor"]),
                 money(row["total_minor"]),
                 money(row["paid_minor"]),

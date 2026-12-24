@@ -86,6 +86,7 @@ async def test_channels_acl_and_revocation(
         async with mcp(transport, headers) as session:
             assert {t.name for t in (await session.list_tools()).tools} == {
                 "list_companies",
+                "global_search",
                 "get_settings",
             }
             assert not (await session.call_tool("list_companies", {})).isError
@@ -238,6 +239,7 @@ async def test_access_tracks_user_permissions_and_reset(
     async with mcp(transport, editor) as session:
         assert {t.name for t in (await session.list_tools()).tools} == {
             "list_companies",
+            "global_search",
             "get_settings",
         }
     await admin_op(

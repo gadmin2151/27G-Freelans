@@ -13,7 +13,7 @@ from typing import Any, Literal, Self
 from fastapi import FastAPI, Request
 from pydantic import Field, StrictBool, model_validator
 
-from . import auth, statements
+from . import auth, receivables, statements
 from . import models as m
 from .audit import log_event
 from .db import Problem, connection, preferences, today_local
@@ -90,7 +90,7 @@ class Feedback(Output):
 def issue_portal_link(
     db: sqlite3.Connection, data: NewLink, today: date, *, actor: auth.Principal
 ) -> Issued:
-    """Admin only. Create a private /#portal=<token> link for 1–90 days. A client sees completed work/time only. A payer sees their charges and payments, plus sent statements when enabled. Return the token once. Never log it, send it without approval or pass a request_id."""
+    """Admin only. Create a private /#portal=<token> link for 1–90 days. A client sees completed work/time only. Use payer for a client paying for its own and/or partner work. Their portal opens on outstanding charges, with access to payment history and optionally sent statements. Return the token once. Never log it, send it without approval or pass a request_id."""
     if not db.execute(
         "SELECT 1 FROM companies WHERE id=? AND archived=0", (data.company_id,)
     ).fetchone():
@@ -202,10 +202,9 @@ RESPONSES: dict[type[m.Input], type[Output]] = {
 }
 
 
-class View(m.Input):
-    section: Literal["works", "payments", "statements"] = "works"
-    offset: int = Field(strict=True, ge=0, le=10_000_000, default=0)
-    limit: int = Field(strict=True, ge=1, le=50, default=20)
+class View(receivables.Filters):
+    # Older consumers sending {} still get all completed work.
+    section: Literal["home", "works", "payments", "statements"] = "works"
 
 
 class Respond(m.Input):
@@ -279,24 +278,30 @@ def ledger(db: sqlite3.Connection, grant: sqlite3.Row, data: View) -> dict[str, 
         "limit": data.limit,
         "offset": data.offset,
     }
+    works = data.section in ("works", "home")
+    filters = data.model_fields_set & {"status", "scope", "month", "search"}
+    if filters and not (payer and works):
+        raise Problem("Недостаточно прав", 403)
     if payer:
-        totals = db.execute(
-            """SELECT coalesce(sum(total_minor),0) AS billed_minor,
-                    coalesce(sum(paid_minor),0) AS paid_minor
-               FROM ledger WHERE payer_id=:company AND state='done'""",
-            params,
-        ).fetchone()
-        result.update(currency=info["currency"], **dict(totals))
-    if data.section == "works":
-        fields = "w.id,w.version,w.title,w.work_date,w.minutes+w.pack_minutes AS minutes,w.kind,f.response,f.message"
-        if payer:
-            fields += ",w.client,w.total_minor,w.paid_minor,w.due_date"
-        source = (
-            """ FROM timed_ledger w LEFT JOIN portal_feedback f ON f.link_id=:link AND f.work_id=w.id AND f.version=w.version
-                   WHERE w.state='done' AND """
-            + party(grant)
-            + "=:company"
+        today = today_local()
+        totals = receivables.balance(db, grant["company_id"], today)
+        result.update(
+            currency=info["currency"],
+            billed_minor=totals.billed_minor,
+            paid_minor=totals.paid_minor,
+            balance=totals.model_dump(),
         )
+        if works:
+            if data.section == "home" and "status" not in filters:
+                data = data.model_copy(update={"status": "outstanding"})
+            page = receivables.work_page(
+                db, grant["company_id"], data, today, link_id=grant["id"], totals=totals
+            )
+            return result | page.model_dump(mode="json")
+    if works:
+        fields = "w.id,w.version,w.title,w.work_date,w.minutes+w.pack_minutes AS minutes,w.kind,f.response,f.message"
+        source = """ FROM timed_ledger w LEFT JOIN portal_feedback f ON f.link_id=:link AND f.work_id=w.id AND f.version=w.version
+                   WHERE w.state='done' AND w.client_id=:company"""
         order = "w.work_date DESC,w.id DESC"
     elif payer and data.section == "payments":
         fields = (

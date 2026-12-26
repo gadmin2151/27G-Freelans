@@ -349,6 +349,14 @@ async def test_http_and_mcp(
             analysis.structuredContent
             and analysis.structuredContent["totals"]["outstanding_minor"] == 57000
         )
+        due = await session.call_tool("payer_works", {"payer_id": 1})
+        assert due.structuredContent and not due.isError
+        summary = due.structuredContent["summary"]
+        assert summary["direct_minor"] == 57000 and summary["partner_minor"] == 0
+        assert due.structuredContent["items"][0]["outstanding_minor"] == 57000
+        assert (
+            await session.call_tool("payer_works", {"payer_id": 1, "link_id": 1})
+        ).isError
         check = await session.call_tool("export_csv", {})
         assert check.structuredContent and "Установка" in check.structuredContent["csv"]
 
@@ -623,7 +631,7 @@ async def test_interactive_docs_prompts_and_stale_currency(
         assert "swagger-ui-bundle.js" in page.text and "https://" not in page.text
     async with mcp(transport, owner) as session:
         prompts = (await session.list_prompts()).prompts
-        assert len(prompts) == 5
+        assert len(prompts) == 6
         for template in prompts:
             assert (await session.get_prompt(template.name)).messages[0].role == "user"
         assert not (await session.call_tool("compare_work", {})).isError

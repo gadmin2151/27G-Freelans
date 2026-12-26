@@ -33,6 +33,11 @@ CATALOG: dict[str, tuple[str, str, dict[str, Any]]] = {
     **devices.CATALOG,
     **timepacks.CATALOG,
     **portal.CATALOG,
+    "payer_works": (
+        "Кабинеты",
+        "Работы к оплате для своей компании и других клиентов",
+        {"payer_id": 1, "status": "outstanding", "scope": "all"},
+    ),
     "list_audit": (ACCESS, "Журнал действий", {"limit": 25}),
     "global_search": ("Поиск", "Глобальный поиск с учётом прав", {"query": "POS"}),
     "list_attachments": (WORK, "Вложения чека", {"work_id": 1}),

@@ -29,6 +29,29 @@ PROMPTS = {
             ),
         },
     ),
+    "payer_balance": (
+        "payer_works",
+        {
+            "ru": (
+                "За кого платит компания",
+                "Найди плательщика через list_companies. При совпадении названий уточни компанию. "
+                "Вызови payer_works с payer_id и status=outstanding. Раздели работы для самой компании и других клиентов, укажи остаток по каждой работе. "
+                "Возьми итоги из summary один раз. Просрочка уже входит в остаток. Не создавай ссылки и не проводи оплату.",
+            ),
+            "ro": (
+                "Pentru cine plătește compania",
+                "Identificați plătitorul prin list_companies. Clarificați compania dacă sunt mai multe rezultate. "
+                "Apelați payer_works cu payer_id și status=outstanding. Separați lucrările proprii de cele pentru alți clienți și arătați soldul fiecărei lucrări. "
+                "Folosiți totalurile din summary o singură dată. Restanțele sunt incluse în sold. Nu creați linkuri și nu înregistrați plăți.",
+            ),
+            "en": (
+                "Who the company pays for",
+                "Find the payer via list_companies. Clarify ambiguous matches. Use payer_works with payer_id and status=outstanding. "
+                "Separate direct work from work for other clients and show each remaining balance. "
+                "Use summary once across all pages. Overdue amounts are already included in the balance. Do not issue links or record payments.",
+            ),
+        },
+    ),
     "reconciliation": (
         "preview_statement",
         {

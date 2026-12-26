@@ -24,11 +24,19 @@ import {
 	textError,
 	useMutation,
 	useQuery,
+	useSearch,
 	useStore,
 } from "./core";
 import { type LanguagePreference, language, locale } from "./i18n";
+import {
+	type Balance,
+	initialFilters,
+	PayerFilters,
+	PayerHeader,
+	SelectionTotals,
+} from "./payer";
 import { p } from "./portalMessages";
-import { CompanySelect } from "./worklist";
+import { CompanySelect, Status } from "./worklist";
 import "./portal.css";
 
 type Role = "client" | "payer";
@@ -65,16 +73,18 @@ const roleLabel = (role: Role) => p(role === "payer" ? "Плательщик" : 
 
 function IssueLink({
 	initial,
+	initialRole,
 	close,
 	issued,
 }: {
 	initial?: number;
+	initialRole: Role;
 	close: () => void;
 	issued: () => void;
 }) {
 	const { companies } = useStore();
 	const [company, setCompany] = useState(initial);
-	const [role, setRole] = useState<Role>("client");
+	const [role, setRole] = useState<Role>(initialRole);
 	const [docs, setDocs] = useState(false);
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState("");
@@ -201,7 +211,7 @@ function IssueLink({
 									"Все выполненные работы и время для этого клиента без цен, платежей и данных посредников.",
 								)
 							: p(
-									"Все работы этого плательщика, имена клиентов, начисления, остатки и история оплат.",
+									"Компания увидит, сколько ей осталось оплатить за себя и за других клиентов, их названия, суммы и историю оплат.",
 								)}
 					</p>
 					{role === "payer" && (
@@ -244,11 +254,13 @@ function IssueLink({
 }
 
 export function PortalAdmin() {
-	const { open, refresh } = useStore();
-	const [company, setCompany] = useState<number>();
+	const { open, refresh, nav } = useStore();
+	const [company, setCompany] = useState(nav.filter.payer_id);
 	const [offset, page] = useState(0);
 	const [feedback, showFeedback] = useState(false);
-	const [issuing, showIssue] = useState(false);
+	const [issuing, showIssue] = useState<Role | undefined>(
+		nav.filter.payer_id ? "payer" : undefined,
+	);
 	const [target, revoke] = useState<Link>();
 	const { busy, error, run } = useMutation();
 	const query = useQuery<List<Link | Feedback>>(
@@ -297,7 +309,7 @@ export function PortalAdmin() {
 				<button
 					type="button"
 					className="primary"
-					onClick={() => showIssue(true)}
+					onClick={() => showIssue("client")}
 				>
 					<Link2 size={17} />
 					{p("Создать ссылку")}
@@ -375,7 +387,8 @@ export function PortalAdmin() {
 			{issuing && (
 				<IssueLink
 					initial={company}
-					close={() => showIssue(false)}
+					initialRole={issuing}
+					close={() => showIssue(undefined)}
 					issued={() => {
 						choose(false);
 						refresh();
@@ -435,6 +448,9 @@ interface GuestWork {
 	message: string | null;
 }
 interface BilledWork extends GuestWork {
+	scope: "direct" | "partner";
+	outstanding_minor: number;
+	overdue: boolean;
 	client: string;
 	total_minor: number;
 	paid_minor: number;
@@ -464,8 +480,8 @@ interface GuestView
 	allow_statements: boolean;
 	expires: number;
 	currency?: string;
-	billed_minor?: number;
-	paid_minor?: number;
+	balance?: Balance;
+	summary?: Balance;
 }
 
 function unavailable() {
@@ -633,25 +649,38 @@ function GuestItem({
 		<>
 			<div className="guest-main">
 				<strong>{item.title}</strong>
-				{"client" in item && <div>{item.client}</div>}
+				{"total_minor" in item && (
+					<div className="guest-party">
+						{item.scope === "direct"
+							? p("Для нас")
+							: p("Для {company}", { company: item.client })}
+					</div>
+				)}
 				<div className="hint">
-					{fullDate(item.work_date)} · {kindNames[item.kind]}
+					#{item.id} · {fullDate(item.work_date)} · {kindNames[item.kind]}
 					{item.minutes > 0 && ` · ${duration(item.minutes)}`}
 				</div>
 				{item.response === "comment" && <p className="note">{item.message}</p>}
 			</div>
 			{"total_minor" in item && (
 				<div className="guest-charges">
-					<strong>
-						{money(item.total_minor)} {currency}
-					</strong>
-					<div className="hint">
-						{p("Остаток")} {money(item.total_minor - item.paid_minor)}{" "}
-						{currency}
+					<div className="guest-due">
+						<Status work={{ ...item, state: "done" }} />
+						<strong>
+							{money(item.outstanding_minor || item.total_minor)} {currency}
+						</strong>
 					</div>
-					{item.due_date && item.total_minor > item.paid_minor && (
+					{item.paid_minor > 0 && item.outstanding_minor > 0 && (
 						<div className="hint">
-							{p("Срок оплаты")} {fullDate(item.due_date)}
+							{p("Оплачено")} {money(item.paid_minor)} {t("из")}{" "}
+							{money(item.total_minor)} {currency}
+						</div>
+					)}
+					{item.outstanding_minor > 0 && (
+						<div className="hint">
+							{item.due_date
+								? `${p("Срок оплаты")} ${fullDate(item.due_date)}`
+								: p("Без срока оплаты")}
 						</div>
 					)}
 				</div>
@@ -682,7 +711,27 @@ export function PortalView() {
 	const [token] = useState(() => location.hash.slice("#portal=".length));
 	const [section, select] = useState<Section>("works");
 	const [offset, page] = useState(0);
-	const [data, show] = useState<GuestView>();
+	const [filters, setFilters] = useState(initialFilters);
+	const search = useSearch(filters.search);
+	const { scope, status, month } = filters;
+	const home = scope === "all" && status === "outstanding" && !month && !search;
+	const query = JSON.stringify(
+		section !== "works"
+			? { section, offset }
+			: home
+				? { section: "home", offset }
+				: { section, offset, scope, status, month: month || undefined, search },
+	);
+	const [result, show] = useState<{
+		query: string;
+		version: number;
+		data: GuestView;
+	}>();
+	const data = result?.data;
+	function filter(next: typeof initialFilters) {
+		setFilters(next);
+		page(0);
+	}
 	const [fetchError, fail] = useState("");
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState("");
@@ -691,24 +740,33 @@ export function PortalView() {
 	function refresh() {
 		reload((v) => v + 1);
 	}
-	// biome-ignore lint/correctness/useExhaustiveDependencies: force refresh after replies or manual reload.
+	const loading =
+		result?.query !== query ||
+		result?.version !== version ||
+		(section === "works" && filters.search.trim() !== search);
 	useEffect(() => {
 		const controller = new AbortController();
 		fail("");
-		show(undefined);
 		setError("");
 		reply(undefined);
-		guestPost<GuestView>(token, "view", { section, offset }, controller.signal)
-			.then((result) => {
+		guestPost<GuestView>(token, "view", JSON.parse(query), controller.signal)
+			.then((data) => {
 				if (controller.signal.aborted) return;
-				configureLanguage(result.language);
-				show(result);
+				configureLanguage(data.language);
+				if (offset && offset >= data.total) {
+					page(0);
+					return;
+				}
+				show({ data, query, version });
 			})
 			.catch((e) => {
-				if (!controller.signal.aborted) fail(textError(e));
+				if (!controller.signal.aborted) {
+					show(undefined);
+					fail(textError(e));
+				}
 			});
 		return () => controller.abort();
-	}, [token, section, offset, version]);
+	}, [token, query, offset, version]);
 	useEffect(() => {
 		if (!data) return;
 		function expire() {
@@ -790,27 +848,12 @@ export function PortalView() {
 						</div>
 					</>
 				)}
-				{data?.billed_minor !== undefined && data.paid_minor !== undefined && (
-					<div className="guest-sums">
-						<div>
-							{p("Начислено")}
-							<strong>
-								{money(data.billed_minor)} {data.currency}
-							</strong>
-						</div>
-						<div>
-							{p("Оплачено")}
-							<strong>
-								{money(data.paid_minor)} {data.currency}
-							</strong>
-						</div>
-						<div>
-							{p("Остаток")}
-							<strong>
-								{money(data.billed_minor - data.paid_minor)} {data.currency}
-							</strong>
-						</div>
-					</div>
+				{data?.balance && data.currency && (
+					<PayerHeader
+						byClient={section === "works"}
+						balance={data.balance}
+						currency={data.currency}
+					/>
 				)}
 			</div>
 			{fetchError ? (
@@ -852,22 +895,59 @@ export function PortalView() {
 							{error}
 						</p>
 					)}
-					{!data.items.length && <Empty>{p("Нет записей")}</Empty>}
-					{data.items.map((item) => (
-						<div className="guest-row" key={item.id}>
-							<GuestItem
-								item={item}
-								currency={data.currency}
-								busy={busy}
-								download={(id) => act(() => downloadStatement(token, id))}
-								respond={(work) => {
-									setError("");
-									reply(work);
-								}}
-							/>
+					{data.role === "payer" && section === "works" && (
+						<PayerFilters value={filters} set={filter} disabled={busy} />
+					)}
+					{loading ? (
+						<div className="empty" role="status">
+							<LoaderCircle className="spin" />
+							{t("Загрузка…")}
 						</div>
-					))}
-					<Pager data={data} onPage={page} />
+					) : (
+						<>
+							{data.summary && data.currency && (
+								<SelectionTotals
+									summary={data.summary}
+									currency={data.currency}
+								/>
+							)}
+							{!data.items.length && (
+								<Empty>
+									{data.summary && home ? (
+										<>
+											{p("Нет работ к оплате")}
+											<button
+												type="button"
+												className="link"
+												onClick={() =>
+													filter({ ...initialFilters, status: "all" })
+												}
+											>
+												{p("Показать все работы")}
+											</button>
+										</>
+									) : (
+										p("Нет записей")
+									)}
+								</Empty>
+							)}
+							{data.items.map((item) => (
+								<div className="guest-row" key={item.id}>
+									<GuestItem
+										item={item}
+										currency={data.currency}
+										busy={busy}
+										download={(id) => act(() => downloadStatement(token, id))}
+										respond={(work) => {
+											setError("");
+											reply(work);
+										}}
+									/>
+								</div>
+							))}
+							<Pager data={data} onPage={page} />
+						</>
+					)}
 				</div>
 			)}
 			{target && (

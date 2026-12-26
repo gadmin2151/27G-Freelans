@@ -14,6 +14,7 @@ from . import (
     insights,
     licenses,
     portal,
+    receivables,
     search,
     statements,
     timepacks,
@@ -30,6 +31,7 @@ from .db import (
     tick,
     today_local,
 )
+from .receivables import LATE, STATUSES
 from .results import AgingRow, Metrics, Output, responses
 
 Result = dict[str, Any]
@@ -57,6 +59,7 @@ for handler in (
     insights.preview_allocation,
     *ACTOR_OPERATIONS,
     audit.list_audit,
+    receivables.payer_works,
     *licenses.OPERATIONS,
     *statements.OPERATIONS,
 ):
@@ -68,10 +71,13 @@ auth.RULES.update(devices.RULES)
 auth.RULES.update(portal.RULES)
 auth.RULES.update(timepacks.RULES)
 responses.update(timepacks.RESPONSES)
-auth.RULES.update(global_search="companies.read", list_audit="audit.read")
+auth.RULES.update(
+    payer_works="works.read", global_search="companies.read", list_audit="audit.read"
+)
 responses.update(attachments.RESPONSES)
 responses.update(devices.RESPONSES)
 responses.update(portal.RESPONSES)
+responses[receivables.PayerRequest] = receivables.PayerPage
 responses[search.Search] = search.Matches
 responses[audit.AuditQuery] = audit.Page[audit.Event]
 responses.update(licenses.RESPONSES)
@@ -634,17 +640,6 @@ def list_subscriptions(
         aggregates="sum(monthly_minor) AS total_minor, sum(quantity) AS quantity",
         count_from="subscriptions",
     )
-
-
-LATE = "(state='done' AND due_date IS NOT NULL AND due_date<:today AND paid_minor<total_minor)"
-STATUSES = {
-    "unpaid": "paid_minor=0",
-    # BETWEEN evaluates the payment sum just once per candidate work.
-    "partial": "paid_minor BETWEEN 1 AND total_minor-1",
-    "paid": "paid_minor=total_minor",
-    "outstanding": "paid_minor<total_minor",
-    "overdue": LATE,
-}
 
 
 @operation

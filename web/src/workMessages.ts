@@ -193,6 +193,7 @@ export const t = translator({
 		"All-time balance due",
 	],
 	Действия: ["Acțiuni", "Actions"],
+	"Кабинет плательщика": ["Portalul plătitorului", "Payer portal"],
 	Отчёт: ["Raport", "Report"],
 	"Изменить {name}": ["Editați {name}", "Edit {name}"],
 	"Все компании": ["Toate companiile", "All companies"],

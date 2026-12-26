@@ -1,6 +1,34 @@
 import { translator } from "./i18n";
 
 export const p = translator({
+	"Все работы": ["Toate lucrările", "All work"],
+	"Для нас": ["Pentru noi", "For us"],
+	"Для других компаний": ["Pentru alte companii", "For other companies"],
+	"Статус оплаты": ["Starea plății", "Payment status"],
+	"Месяц работы": ["Luna lucrării", "Work month"],
+	"Поиск работ": ["Caută lucrări", "Search work"],
+	"Работа, компания, №": ["Lucrare, companie, nr.", "Work, company, #"],
+	"Все месяцы": ["Toate lunile", "All months"],
+	"К оплате": ["De achitat", "To pay"],
+	"Долг за всё время": ["Sold total", "Total outstanding"],
+	"Для {company}": ["Pentru {company}", "For {company}"],
+	"По фильтру": ["Conform filtrelor", "Filtered total"],
+	"Нет работ к оплате": [
+		"Nu aveți lucrări de achitat",
+		"No outstanding charges",
+	],
+	"Показать все работы": ["Arată toate lucrările", "Show all work"],
+	"Без срока оплаты": ["Fără scadență", "No due date"],
+	"Суммы за всё время": [
+		"Totaluri pentru întreaga perioadă",
+		"All-time totals",
+	],
+	"Для себя и других компаний": [
+		"Pentru dvs. și alte companii",
+		"For your company and others",
+	],
+	"Из них просрочено": ["Din care restante", "Of which overdue"],
+	"Работ по фильтру": ["Lucrări filtrate", "Matching jobs"],
 	Клиент: ["Client", "Client"],
 	Плательщик: ["Plătitor", "Payer"],
 	Ссылки: ["Linkuri", "Links"],
@@ -15,10 +43,10 @@ export const p = translator({
 			"Toate lucrările efectuate pentru client și timpul lucrat. Prețurile, plățile și datele intermediarilor rămân private.",
 			"All work completed for this client and time spent. Prices, payments and intermediary details stay private.",
 		],
-	"Все работы этого плательщика, имена клиентов, начисления, остатки и история оплат.":
+	"Компания увидит, сколько ей осталось оплатить за себя и за других клиентов, их названия, суммы и историю оплат.":
 		[
-			"Toate lucrările acestui plătitor, numele clienților, sumele facturate, soldurile și istoricul plăților.",
-			"All work billed to this payer, client names, charges, balances and payment history.",
+			"Compania vede ce are de achitat pentru sine și pentru alți clienți, numele acestora, sumele și istoricul plăților.",
+			"The company sees what it owes for its own work and for other clients, their names, charges and payment history.",
 		],
 	"Разрешить скачивание отправленных актов сверки": [
 		"Permite descărcarea actelor de verificare expediate",

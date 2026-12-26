@@ -139,6 +139,155 @@ async def test_portal_scope(guest: httpx.AsyncClient, path: Path) -> None:
 
 
 @pytest.mark.anyio
+async def test_payer_debt_includes_direct_and_partner_work(
+    guest: httpx.AsyncClient, path: Path
+) -> None:
+    payer = grant(path, 2, "payer")
+
+    def charge(title: str, amount: int, **fields: object) -> int:
+        work = run(
+            path,
+            "save_work",
+            client_id=2,
+            work_date="2026-03-01",
+            title=title,
+            price_minor=amount,
+            note="Private",
+            **fields,
+        )
+        return int(work["id"])
+
+    direct = charge("Настройка", 8000, due_date="2026-03-31")
+    paid = charge("Closed", 7000, due_date="2026-03-31")
+    today = charge("Renewal", 2000, due_date="2026-04-01")
+    for work_id, amount in ((direct, 1500), (paid, 7000)):
+        run(path, "record_payment", work_id=work_id, version=1, amount_minor=amount)
+    charge("In progress", 5000, state="active")
+    cancelled = charge("Cancelled", 9000)
+    run(path, "cancel_work", id=cancelled, version=1, reason="Private")
+
+    async def view(**filters: object) -> Result:
+        with patch("app.portal.today_local", return_value=date(2026, 4, 1)):
+            response = await guest.post("/portal/view", headers=payer, json=filters)
+        assert response.status_code == 200
+        assert "Private" not in response.text
+        result = response.json()
+        assert result["billed_minor"] == 37200 and result["paid_minor"] == 11500
+        return dict(result)
+
+    # Two partner charges from the fixture, and three of our own. The company
+    # is also a beneficiary on work #5, but that charge belongs to another payer.
+    all_works = await view()
+    rows = {item["id"]: item for item in all_works["items"]}
+    assert rows.keys() == {1, 2, direct, today, paid}
+    assert rows[1]["scope"] == "partner" and rows[1]["outstanding_minor"] == 7100
+    assert (
+        rows[direct]["scope"] == "direct" and rows[direct]["outstanding_minor"] == 6500
+    )
+    assert rows[paid]["outstanding_minor"] == 0
+    # A missing date, today's deadline and paid charges cannot be overdue.
+    assert {key for key, row in rows.items() if row["overdue"]} == {direct}
+
+    expected = {
+        "count": 4,
+        "billed_minor": 30200,
+        "paid_minor": 4500,
+        "outstanding_minor": 25700,
+        "overdue_minor": 6500,
+        "direct_minor": 8500,
+        "partner_minor": 17200,
+    }
+    home = await view(section="home")
+    assert expected.items() <= home["summary"].items()
+    assert {item["id"] for item in home["items"]} == {1, 2, direct, today}
+    staff = run(path, "payer_works", payer_id=2, limit=1)
+    assert expected.items() <= staff["summary"].items()
+    assert staff["total"] == 4 and len(staff["items"]) == 1
+    ids: list[int] = []
+    for offset in (0, 2, 4):
+        page = await view(status="outstanding", limit=2, offset=offset)
+        assert page["total"] == 4
+        assert expected.items() <= page["summary"].items()
+        assert len(page["items"]) == (0 if offset == 4 else 2)
+        ids.extend(item["id"] for item in page["items"])
+    assert set(ids) == {1, 2, direct, today}
+
+    for filters, matches in (
+        ({"status": "paid"}, {paid}),
+        ({"status": "overdue"}, {direct}),
+        ({"status": "partial"}, {1, direct}),
+        ({"scope": "direct", "status": "outstanding"}, {direct, today}),
+        ({"scope": "partner", "month": "2026-01"}, {1, 2}),
+        ({"search": "нАСтРоЙ"}, {direct}),
+        ({"search": "OTHER"}, {2}),
+        ({"search": "#1"}, {1}),
+        ({"search": "#5"}, set()),
+        ({"search": "Private"}, set()),
+        ({"month": "2026-03", "scope": "partner"}, set()),
+    ):
+        filtered = await view(**filters)
+        assert {item["id"] for item in filtered["items"]} == matches
+        assert filtered["summary"]["count"] == len(matches)
+        assert filtered["summary"]["outstanding_minor"] == sum(
+            rows[i]["outstanding_minor"] for i in matches
+        )
+
+
+@pytest.mark.anyio
+async def test_payer_filter_permissions(guest: httpx.AsyncClient, path: Path) -> None:
+    payer = grant(path, 2, "payer")
+    client = grant(path, 2, "client")
+    home = await guest.post("/portal/view", headers=client, json={"section": "home"})
+    assert home.status_code == 200 and [w["id"] for w in home.json()["items"]] == [5]
+    assert all(
+        field not in home.text for field in ("minor", "currency", "scope", "Private")
+    )
+    for invalid in (
+        {"status": "active"},
+        {"scope": "other"},
+        {"month": "2026-13"},
+        {"limit": 51},
+        {"offset": -1},
+        {"payer_id": 3},
+        {"client_id": 1},
+    ):
+        response = await guest.post("/portal/view", headers=payer, json=invalid)
+        assert response.status_code == 422
+    for filters in ({"status": "partial"}, {"scope": "partner"}):
+        denied = await guest.post("/portal/view", headers=client, json=filters)
+        assert denied.status_code == 403 and "minor" not in denied.text
+
+    endpoint = "/api/v1/payer_works"
+    query = {"status": "partial", "scope": "partner"}
+    payload = query | {"payer_id": 2}
+    assert (await guest.post(endpoint, headers=payer, json=payload)).status_code == 401
+    profile = {"login": "auditor", "name": "Auditor"}
+    user = run(
+        path, "save_user", **profile, permissions=["companies.read", "works.read"]
+    )["user"]
+    issued = run(path, "set_user_token", id=user["id"], version=user["version"])
+    headers = {"Authorization": "Bearer " + issued["token"]}
+    assert (await guest.post(endpoint, headers=headers, json=query)).status_code == 422
+    staff = await guest.post(endpoint, headers=headers, json=payload)
+    assert staff.status_code == 200
+    portal = await guest.post("/portal/view", headers=payer, json=query)
+    assert staff.json()["summary"] == portal.json()["summary"]
+    assert staff.json()["total"] == 1 and staff.json()["items"][0]["id"] == 1
+    assert "Private" not in staff.text
+    run(
+        path,
+        "save_user",
+        **profile,
+        id=user["id"],
+        version=issued["user"]["version"],
+        permissions=["companies.read"],
+    )
+    assert (
+        await guest.post(endpoint, headers=headers, json=payload)
+    ).status_code == 403
+
+
+@pytest.mark.anyio
 async def test_guest_responses(guest: httpx.AsyncClient, path: Path) -> None:
     client = grant(path, 1, "client")
     reply = {

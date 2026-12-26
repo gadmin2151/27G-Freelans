@@ -14,6 +14,7 @@ async def test_prompts_follow_language_in_open_session(
 ) -> None:
     expected = {
         "collections": "report",
+        "payer_balance": "payer_works",
         "reconciliation": "preview_statement",
         "renewals": "license_overview",
         "rates": "compare_work",

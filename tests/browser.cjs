@@ -7,6 +7,7 @@ const { createHash, randomBytes } = require("node:crypto");
 const { once } = require("node:events");
 const fs = require("node:fs");
 const { createInterface } = require("node:readline");
+const testGuestPortal = require("./guest.cjs");
 
 async function listen(child) {
 	const lines = createInterface({ input: child.stderr });
@@ -626,6 +627,25 @@ async function test() {
 			.getByRole("heading", { name: "Autentificare", exact: true })
 			.waitFor();
 		await fallback.close();
+		await testGuestPortal(browser, url, token);
+		await page.reload();
+		await button("Компании").click();
+		await button("Кабинет плательщика · Demo Studio SRL").click();
+		const issue = page.getByRole("dialog");
+		assert.equal(await issue.getByLabel("Роль").inputValue(), "payer");
+		assert.equal(
+			await issue
+				.locator("select")
+				.first()
+				.locator("option:checked")
+				.textContent(),
+			"Demo Studio SRL",
+		);
+		await issue.getByRole("button", { name: "Отмена" }).click();
+		await issue.waitFor({ state: "hidden" });
+		await button("Создать ссылку").click();
+		assert.equal(await issue.getByLabel("Роль").inputValue(), "client");
+		await issue.getByRole("button", { name: "Отмена" }).click();
 		assert.deepEqual(errors, []);
 		console.log("Isolated browser workflow passed. Screenshots:", os.tmpdir());
 	} finally {

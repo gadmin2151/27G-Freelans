@@ -2,6 +2,7 @@ import {
 	Check,
 	ChevronRight,
 	CircleDollarSign,
+	ContactRound,
 	FileBarChart,
 	Plus,
 	RotateCcw,
@@ -45,7 +46,11 @@ import {
 import { TotalHeading } from "./totals";
 import { t } from "./workMessages";
 
-export function Status({ work: w }: { work: Work }) {
+export function Status({
+	work: w,
+}: {
+	work: Pick<Work, "state" | "paid_minor" | "total_minor" | "overdue">;
+}) {
 	const [color, label] =
 		w.state !== "done"
 			? [w.state, stages[w.state]]
@@ -433,7 +438,10 @@ function WorkResults({ filters }: { filters: Filter & { search: string } }) {
 }
 
 export function Companies() {
-	const { nav } = useStore();
+	const {
+		nav,
+		session: { user },
+	} = useStore();
 	const {
 		open,
 		go,
@@ -533,6 +541,19 @@ export function Companies() {
 										{showActions && (
 											<td>
 												<div className="actions">
+													{user.admin && !c.archived && (
+														<button
+															type="button"
+															className="icon"
+															title={t("Кабинет плательщика")}
+															aria-label={`${t("Кабинет плательщика")} · ${c.name}`}
+															onClick={() =>
+																go("portal", { payer_id: c.id }, true)
+															}
+														>
+															<ContactRound />
+														</button>
+													)}
 													{can("reports.read") && (
 														<button
 															type="button"

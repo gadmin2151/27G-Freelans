@@ -9,12 +9,13 @@ import {
 	SquarePen,
 	UserRound,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Password } from "./access";
 import { t as access } from "./accessMessages";
 import { t as base } from "./baseMessages";
 import {
 	api,
+	configureLanguage,
 	Dialog,
 	Empty,
 	type List,
@@ -25,7 +26,7 @@ import {
 	useStore,
 } from "./core";
 import { accountHeaders } from "./guestApi";
-import { locale } from "./i18n";
+import { type LanguagePreference, locale } from "./i18n";
 import { accountText as t } from "./portalAccountMessages";
 import { p } from "./portalMessages";
 import { errorText } from "./serverErrors";
@@ -485,6 +486,41 @@ async function portalAction(
 
 export function PortalLogin({ onLogin }: { onLogin: () => void }) {
 	const { busy, error, run } = useMutation();
+	const [preference, setPreference] = useState<LanguagePreference>();
+	useEffect(() => {
+		const controller = new AbortController();
+		// Read only the public language preference, even if this browser also has a staff session.
+		async function prepare() {
+			let language: LanguagePreference = "auto";
+			try {
+				const res = await fetch("/session/start", {
+					method: "POST",
+					credentials: "omit",
+					cache: "no-store",
+					redirect: "error",
+					signal: AbortSignal.any([
+						controller.signal,
+						AbortSignal.timeout(4000),
+					]),
+				});
+				if (res.ok) language = (await res.json()).language;
+			} catch {
+				// A temporary preferences outage should not prevent a login attempt.
+				language = "auto";
+			}
+			if (controller.signal.aborted) return;
+			configureLanguage(language);
+			setPreference(language);
+		}
+		void prepare();
+		return () => controller.abort();
+	}, []);
+	if (!preference)
+		return (
+			<div className="empty" role="status">
+				{base("Загрузка…")}
+			</div>
+		);
 	return (
 		<section className="access-page portal-login">
 			<div className="access-cover" aria-hidden="true">

@@ -555,6 +555,14 @@ async function test() {
 		await button("Настройки").click();
 		assert.equal(await language.inputValue(), "auto");
 		await changeLanguage("ro", "Setări");
+		const cabinet = await browser.newPage({ locale: "en-US" });
+		cabinet.setDefaultTimeout(5000);
+		await cabinet.goto(`${url}/#cabinet`);
+		await cabinet
+			.getByRole("heading", { name: "Portalul plătitorului", exact: true })
+			.waitFor();
+		assert.equal(await cabinet.locator("html").getAttribute("lang"), "ro");
+		await cabinet.close();
 		await mobile("settings-ro");
 		await reader.reload();
 		await reader.getByRole("heading", { name: "Lucrări și facturi" }).waitFor();

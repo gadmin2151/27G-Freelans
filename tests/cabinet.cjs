@@ -90,6 +90,7 @@ module.exports = async function testCabinet(browser, url, token, staff) {
 		const signin = page.locator(".portal-login .signin");
 		await signin.waitFor();
 		await snapshot("login");
+		assert.equal(await page.locator("html").getAttribute("lang"), "ru");
 		await signin.locator("[name=login]").fill(login);
 		const secret = signin.locator("[name=current_password]");
 		await secret.waitFor();

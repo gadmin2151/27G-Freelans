@@ -3,8 +3,32 @@ import { locale, translator } from "./i18n";
 import { timeErrors } from "./timeMessages";
 
 const messages = {
+	"Сначала решите спор по задаче": [
+		"Mai întâi soluționați contestația",
+		"Resolve this dispute first",
+	],
+	"Открытый спор не найден": [
+		"Contestația deschisă nu a fost găsită",
+		"Open dispute not found",
+	],
+	"Укажите стоимость работы": [
+		"Indicați prețul lucrării",
+		"Enter the price of the work",
+	],
+	"Укажите пароль для новой учётной записи": [
+		"Introduceți parola contului nou",
+		"Enter a password for the new account",
+	],
+	"Нельзя изменить компанию учётной записи": [
+		"Nu puteți schimba compania contului",
+		"You cannot change the company of this account",
+	],
 	...deviceErrors,
 	...timeErrors,
+	"Задача из пакета доступна только для просмотра": [
+		"Activitatea din pachet poate fi doar vizualizată.",
+		"Package tasks are read-only.",
+	],
 	"Проверьте имя и формат вложения": [
 		"Verificați numele și formatul fișierului",
 		"Check file name and format",

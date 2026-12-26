@@ -121,6 +121,13 @@ class Subscription(Charge):
 
 
 class Work(Charge):
+    price_minor: int = Field(
+        default=0,
+        ge=0,
+        le=99_999_999_999,
+        strict=True,
+        description="Hourly rate or fixed charge in hundredths. Omit while active if not priced.",
+    )
     kind: Kind = "fixed"
     state: State = "done"
     work_date: Day
@@ -131,7 +138,10 @@ class Work(Charge):
     def check_work(self) -> Self:
         if self.due_date and self.due_date < self.work_date:
             raise ValueError("Срок оплаты раньше даты работы")
-        if self.kind == "hourly" and self.minutes == 0:
+        unpriced = self.kind != "monthly" and self.state in ("active", "void")
+        if not self.price_minor and not unpriced:
+            raise ValueError("Укажите стоимость работы")
+        if self.kind == "hourly" and self.minutes == 0 and not unpriced:
             raise ValueError("Для почасовой работы нужно указать время")
         if self.kind == "monthly" and self.id is None:
             raise ValueError("Используйте save_subscription для ежемесячного чека")
@@ -210,6 +220,7 @@ class Period(Parties):
 
 
 class Works(Period, LedgerPage):
+    disputed: StrictBool | None = None
     state: State | None = None
     status: Literal["unpaid", "partial", "paid", "overdue", "outstanding"] | None = None
     include_void: StrictBool = False

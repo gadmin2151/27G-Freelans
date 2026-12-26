@@ -1,6 +1,48 @@
 import { translator } from "./i18n";
 
 export const p = translator({
+	"Сеанс до {date}": ["Sesiune până la {date}", "Session until {date}"],
+	"Открыть материалы и задачи в работе": [
+		"Acces la materiale și la sarcinile în lucru",
+		"Share materials and work in progress",
+	],
+	"Получатель увидит все комментарии и вложения, включая договоры и подтверждения оплаты, и сможет оспаривать работы.":
+		[
+			"Destinatarul va vedea toate comentariile și fișierele, inclusiv contractele și dovezile de plată, și va putea contesta lucrările.",
+			"The recipient can see all comments and files, including contracts and payment receipts, and dispute completed work.",
+		],
+	Аккаунты: ["Conturi", "Accounts"],
+	"Закрыть материалы": ["Restricționează accesul", "Restrict materials"],
+	"Открыть материалы": ["Permite accesul la materiale", "Share materials"],
+	"Останется доступ к списку выполненных работ без материалов.": [
+		"Rămâne accesul la lista lucrărilor finalizate, fără materiale.",
+		"The recipient will retain access to completed work without materials.",
+	],
+	Подтвердить: ["Confirmă", "Confirm"],
+	"В работе": ["În lucru", "In progress"],
+	"Новая задача": ["Sarcină nouă", "New task"],
+	"Для какой компании": ["Pentru ce companie", "Which company is this for?"],
+	"Название задачи": ["Numele sarcinii", "Task title"],
+	"Укажите название задачи": [
+		"Introduceți numele sarcinii",
+		"Enter a task title",
+	],
+	Описание: ["Descriere", "Description"],
+	Отправить: ["Trimite", "Submit"],
+	Оспорено: ["Contestată", "Disputed"],
+	"Спор закрыт": ["Contestație soluționată", "Dispute resolved"],
+	"Решение по спору": ["Decizia privind contestația", "Dispute resolution"],
+	"Работа завершена. Срок оспаривания истёк.": [
+		"Lucrarea a fost finalizată. Perioada de contestare a expirat.",
+		"Work completed. The dispute period has ended.",
+	],
+	"Можно оспорить до {date} включительно": [
+		"Puteți contesta până la {date} inclusiv",
+		"You can dispute this work through {date}",
+	],
+	"Причина спора": ["Motivul contestației", "Reason for dispute"],
+	"Отправить спор": ["Trimite contestația", "Submit dispute"],
+	"Оспорить задачу": ["Contestă sarcina", "Dispute task"],
 	"Все работы": ["Toate lucrările", "All work"],
 	"Для нас": ["Pentru noi", "For us"],
 	"Для других компаний": ["Pentru alte companii", "For other companies"],

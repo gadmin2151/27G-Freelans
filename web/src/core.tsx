@@ -98,6 +98,10 @@ interface Charge {
 	version: number;
 }
 export interface Work extends Charge {
+	disputed: boolean;
+	dispute_reason?: string | null;
+	dispute_resolution?: "done" | "void" | null;
+	dispute_reply?: string | null;
 	work_date: string;
 	void_date: string | null;
 	void_reason: string | null;
@@ -188,6 +192,7 @@ export interface TotalList<T> extends List<T> {
 	totals: ColumnTotals;
 }
 export type Filter = {
+	disputed?: boolean;
 	device_id?: number;
 	search?: string;
 	user_id?: number;

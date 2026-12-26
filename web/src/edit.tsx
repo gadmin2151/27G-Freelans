@@ -1,7 +1,6 @@
 import { CircleDollarSign, Copy, Pencil, Plus } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { Profile } from "./access";
-import { Attachments } from "./attachments";
 import {
 	type Company,
 	Dialog,
@@ -23,10 +22,12 @@ import {
 	useStore,
 	type Work,
 } from "./core";
+import { dispute } from "./disputeMessages";
 import { locale } from "./i18n";
 import { PaymentDate, payable } from "./settlement";
 import { CompanySelect, Status, UndoPayment } from "./worklist";
 import { t } from "./workMessages";
+import { WorkTasks } from "./workTasks";
 
 type Form = FormEvent<HTMLFormElement>;
 function read(e: Form) {
@@ -249,6 +250,9 @@ function WorkEditor({
 	const edit = !!item && !copy,
 		locked = !!work?.paid_minor && edit;
 	const completed = edit && work?.state === "done";
+	const priceOptional =
+		!recurring &&
+		(state === "active" || (state === "void" && work?.state === "active"));
 	const totalMinutes = Number(hours) * 60 + Number(mins);
 	const amount =
 		kind === "hourly"
@@ -265,7 +269,14 @@ function WorkEditor({
 	function submit(e: Form) {
 		const get = read(e);
 		run(async (save) => {
-			if (!Number.isSafeInteger(amount) || amount < 1)
+			if (
+				!Number.isSafeInteger(amount) ||
+				(amount < 1 &&
+					!(
+						priceOptional &&
+						(!minor(price) || (kind === "hourly" && !totalMinutes))
+					))
+			)
 				throw new Error(t("Проверьте сумму и длительность работы"));
 			const base = {
 				id: edit ? item.id : undefined,
@@ -492,7 +503,13 @@ function WorkEditor({
 								? t("Ставка за час")
 								: t("Сумма")}
 						, {currency}
-						<Price id="price" value={price} set={setPrice} disabled={locked} />
+						<Price
+							optional={priceOptional}
+							id="price"
+							value={price}
+							set={setPrice}
+							disabled={locked}
+						/>
 					</label>
 					{!recurring && (
 						<div className="field">
@@ -563,7 +580,13 @@ function WorkEditor({
 					<div className="total">
 						<span>{recurring ? t("В месяц") : t("Итого")}</span>
 						<strong>
-							{money(Number.isFinite(amount) ? amount : 0)} {currency}
+							{priceOptional && !amount ? (
+								t("Цена не задана")
+							) : (
+								<>
+									{money(Number.isFinite(amount) ? amount : 0)} {currency}
+								</>
+							)}
 						</strong>
 					</div>
 					{recurring && (
@@ -681,6 +704,165 @@ function CancelCheck({ work, back }: { work: Work; back: () => void }) {
 	);
 }
 
+type Resolution = "done" | "void";
+
+function ResolveDispute({
+	work,
+	resolution,
+	back,
+}: {
+	work: Work;
+	resolution: Resolution;
+	back: () => void;
+}) {
+	const {
+		refresh,
+		open,
+		session: { currency },
+	} = useStore();
+	const { busy, error, run } = useMutation();
+	const cancel = resolution === "void";
+	function submit(e: Form) {
+		const reason = read(e)("reason");
+		run(async (save) => {
+			if (!reason) throw new Error(dispute("Укажите решение по спору"));
+			await save("resolve_dispute", {
+				work_id: work.id,
+				version: work.version,
+				resolution,
+				reason,
+			});
+			open(null);
+			refresh(cancel ? t("Чек отменён") : dispute("Спор закрыт"));
+		});
+	}
+	return (
+		<Dialog
+			title={
+				cancel
+					? t("Отменить чек № {id}?", { id: work.id })
+					: dispute("Завершить работу № {id}?", { id: work.id })
+			}
+			close={() => !busy && back()}
+		>
+			<form className="form" onSubmit={submit}>
+				<div className="note wide">
+					{work.title}
+					<br />
+					{work.payer} · {money(work.total_minor)} {currency}
+				</div>
+				<p className="hint wide">
+					{cancel
+						? t(
+								"Сумма выйдет из начислений и долга. Чек сохранится в разделе «Отменённые» только для просмотра. Вернуть его в работу нельзя.",
+							)
+						: dispute("Спор закроется. Начисление и все оплаты сохранятся.")}
+					{cancel &&
+						work.subscription_id &&
+						` ${t("Подписка продолжит действовать по своему расписанию. Повторного чека за этот месяц не будет.")}`}
+				</p>
+				<label className="wide">
+					{dispute("Решение по спору")}
+					<span className="hint">
+						{dispute("Автор спора увидит текст решения.")}
+					</span>
+					<textarea
+						required
+						name="reason"
+						rows={3}
+						maxLength={500}
+						disabled={busy}
+					/>
+				</label>
+				{error && (
+					<div role="alert" className="error wide">
+						{error}
+					</div>
+				)}
+				<div className="footer wide">
+					<button
+						className="secondary"
+						type="button"
+						onClick={back}
+						disabled={busy}
+					>
+						{t("Назад")}
+					</button>
+					<button
+						className={cancel ? "secondary danger" : "primary"}
+						type="submit"
+						disabled={busy}
+					>
+						{busy
+							? t("Сохранение…")
+							: cancel
+								? t("Подтвердить отмену")
+								: dispute("Подтвердить завершение")}
+					</button>
+				</div>
+			</form>
+		</Dialog>
+	);
+}
+
+function Dispute({
+	work,
+	resolve,
+}: {
+	work: Work;
+	resolve: (resolution: Resolution) => void;
+}) {
+	const { can } = useStore();
+	if (!work.disputed && !work.dispute_resolution) return null;
+	return (
+		<section className={work.disputed ? "staff-dispute open" : "staff-dispute"}>
+			<div>
+				<strong>{dispute("Причина спора")}</strong>
+				<p>{work.dispute_reason || t("Не указана")}</p>
+			</div>
+			{work.dispute_resolution && (
+				<div>
+					<strong>
+						{dispute("Спор закрыт")} ·{" "}
+						{work.dispute_resolution === "void"
+							? t("Чек отменён")
+							: dispute("Работа подтверждена")}
+					</strong>
+					<p>{work.dispute_reply}</p>
+				</div>
+			)}
+			{work.disputed && can("works.write") && (
+				<>
+					{work.paid_minor > 0 && (
+						<p className="hint">
+							{t("Для отмены чека сначала отмените каждую оплату отдельно.")}
+							{!can("payments.reverse") &&
+								` ${t("Обратитесь к пользователю с правом отмены оплат.")}`}
+						</p>
+					)}
+					<div className="footer">
+						<button
+							type="button"
+							className="secondary danger"
+							disabled={work.paid_minor > 0}
+							onClick={() => resolve("void")}
+						>
+							{dispute("Отменить")}
+						</button>
+						<button
+							type="button"
+							className="primary"
+							onClick={() => resolve("done")}
+						>
+							{dispute("Завершить")}
+						</button>
+					</div>
+				</>
+			)}
+		</section>
+	);
+}
+
 function Detail({ id }: { id: number }) {
 	const {
 		open,
@@ -702,7 +884,16 @@ function Detail({ id }: { id: number }) {
 	const w = result.result;
 	const [copy, setCopy] = useState(false);
 	const [cancelling, setCancelling] = useState(false);
-	const editable = can("works.write") && w?.state !== "void";
+	const [resolution, resolve] = useState<Resolution>();
+	const editable = can("works.write") && w?.state !== "void" && !w?.disputed;
+	if (resolution && w?.disputed && can("works.write"))
+		return (
+			<ResolveDispute
+				work={w}
+				resolution={resolution}
+				back={() => resolve(undefined)}
+			/>
+		);
 	if (copy && w) return <WorkEditor work={w} monthly={false} copy />;
 	if (cancelling && w && editable && w.state === "done" && !w.paid_minor)
 		return <CancelCheck work={w} back={() => setCancelling(false)} />;
@@ -716,6 +907,7 @@ function Detail({ id }: { id: number }) {
 						<h3>{w.title}</h3>
 						<Status work={w} />
 					</div>
+					<Dispute work={w} resolve={resolve} />
 					<dl>
 						<dt>{t("Клиент")}</dt>
 						<dd>{w.client}</dd>
@@ -726,7 +918,7 @@ function Detail({ id }: { id: number }) {
 						<dt>{t("Тип")}</dt>
 						<dd>
 							{kindNames[w.kind]}
-							{w.kind === "hourly"
+							{w.kind === "hourly" && w.price_minor > 0
 								? ` · ${money(w.price_minor)} ${currency}/${t("ч")}`
 								: ""}
 						</dd>
@@ -736,14 +928,20 @@ function Detail({ id }: { id: number }) {
 						<dd>{w.due_date ? fullDate(w.due_date) : t("Не задан")}</dd>
 						<dt>{t("Сумма")}</dt>
 						<dd>
-							{money(w.total_minor)} {currency}
+							{w.total_minor > 0
+								? `${money(w.total_minor)} ${currency}`
+								: t("Цена не задана")}
 						</dd>
 						{w.state === "void" && (
 							<>
 								<dt>{t("Дата отмены")}</dt>
 								<dd>{w.void_date ? fullDate(w.void_date) : t("Не указана")}</dd>
-								<dt>{t("Причина отмены")}</dt>
-								<dd>{w.void_reason || t("Не указана")}</dd>
+								{(!w.dispute_reply || w.void_reason !== w.dispute_reply) && (
+									<>
+										<dt>{t("Причина отмены")}</dt>
+										<dd>{w.void_reason || t("Не указана")}</dd>
+									</>
+								)}
 							</>
 						)}
 						{w.state === "done" && (
@@ -761,8 +959,7 @@ function Detail({ id }: { id: number }) {
 							</>
 						)}
 					</dl>
-					{w.note && <p className="note">{w.note}</p>}
-					{can("attachments.read") && <Attachments work={w} />}
+					<WorkTasks key={w.id} work={w} />
 					{!can("payments.read") ? null : payments.result ? (
 						payments.result.total > 0 && (
 							<>

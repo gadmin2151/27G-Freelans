@@ -5,7 +5,16 @@ from typing import Any
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
-from . import auth, devices, portal, timepacks
+from . import (
+    auth,
+    devices,
+    disputes,
+    portal,
+    portal_accounts,
+    requests_inbox,
+    timepacks,
+    work_tasks,
+)
 
 DESCRIPTION = """
 Панель → **API и MCP** → **Новый токен**. Выберите доступ к API, затем в **Authorize**
@@ -32,7 +41,11 @@ DATES = {"payer_id": 2, "from_date": "2026-01-01", "to_date": "2026-01-31"}
 CATALOG: dict[str, tuple[str, str, dict[str, Any]]] = {
     **devices.CATALOG,
     **timepacks.CATALOG,
+    **work_tasks.CATALOG,
     **portal.CATALOG,
+    **disputes.CATALOG,
+    **requests_inbox.CATALOG,
+    **portal_accounts.CATALOG,
     "payer_works": (
         "Кабинеты",
         "Работы к оплате для своей компании и других клиентов",

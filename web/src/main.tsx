@@ -93,6 +93,12 @@ const PortalAdmin = lazy(() =>
 		() => ({ default: RetryPage }),
 	),
 );
+const StaffNotifications = lazy(() =>
+	import("./notifications").then(
+		({ StaffNotifications }) => ({ default: StaffNotifications }),
+		() => ({ default: RetryPage }),
+	),
+);
 const PortalView = lazy(() =>
 	import("./portal").then(
 		({ PortalView }) => ({ default: PortalView }),
@@ -243,6 +249,7 @@ function DateNav() {
 		</div>
 	);
 }
+
 function Layout() {
 	const { nav, month, go, session, open, can } = useStore();
 	const [mobile, setMobile] = useState(false);
@@ -406,7 +413,16 @@ function Layout() {
 					<h1>{t(label)}</h1>
 					<div className="quick-tools">
 						{can("companies.read") && <GlobalSearch />}
-						{can("works.write") && <TimerButton />}
+						{can("works.write") && (
+							<>
+								<Suspense fallback={null}>
+									<StaffNotifications
+										openWork={(id) => open({ type: "details", id })}
+									/>
+								</Suspense>
+								<TimerButton />
+							</>
+						)}
 					</div>
 					<div className="head-actions">
 						{dateVisible && <DateNav />}
@@ -642,9 +658,11 @@ function App() {
 }
 const root = document.getElementById("root");
 if (root) {
-	const guest = location.hash.startsWith("#portal=");
+	const isGuest = () =>
+		location.hash.startsWith("#portal=") || location.hash === "#cabinet";
+	const guest = isGuest();
 	window.addEventListener("hashchange", () => {
-		if (guest || location.hash.startsWith("#portal=")) location.reload();
+		if (guest || isGuest()) location.reload();
 	});
 	createRoot(root).render(
 		guest ? (

@@ -15,6 +15,7 @@ from . import models as m
 from .auth import Principal
 from .db import Problem
 from .results import Output
+from .work_tasks import ensure_task, ensure_work
 
 MAX_FILE = 5 * 1024 * 1024
 MAX_BODY = (MAX_FILE + 2) // 3 * 4 + 8192
@@ -34,6 +35,7 @@ class Files(m.Input):
 
 
 class Upload(Files, m.Mutation):
+    task_id: m.Id | None = None
     name: str = Field(min_length=1, max_length=160)
     category: Category = "other"
     content_base64: str = Field(
@@ -50,6 +52,7 @@ class Remove(Download, m.Mutation):
 
 
 class FileInfo(Output):
+    task_id: int | None = None
     id: int
     work_id: int
     name: str
@@ -69,7 +72,7 @@ class FileList(Output):
     items: list[FileInfo]
 
 
-META = "id,work_id,name,category,size,mime,sha256,created,uploader"
+META = "id,work_id,task_id,name,category,size,mime,sha256,created,uploader"
 
 
 def _validate(file: Upload) -> tuple[bytes, str]:
@@ -108,19 +111,11 @@ def _validate(file: Upload) -> tuple[bytes, str]:
     return content, mime
 
 
-def _check(db: sqlite3.Connection, work_id: int, *, writing: bool = False) -> None:
-    row = db.execute("SELECT state FROM works WHERE id=?", (work_id,)).fetchone()
-    if not row:
-        raise Problem("Запись не найдена", 404)
-    if writing and row[0] == "void":
-        raise Problem("Отменённый чек доступен только для просмотра")
-
-
 def list_attachments(
     db: sqlite3.Connection, data: Files, today: date, *, actor: Principal
 ) -> FileList:
-    """List private attachment metadata for a single check. Up to 12 files per check."""
-    _check(db, data.work_id)
+    """List attachment metadata grouped by optional task_id for a single check. Up to 12 files per check."""
+    ensure_work(db, data.work_id)
     rows = db.execute(
         f"SELECT {META} FROM attachments WHERE work_id=? ORDER BY id DESC LIMIT ?",
         (data.work_id, MAX_FILES),
@@ -131,8 +126,9 @@ def list_attachments(
 def add_attachment(
     db: sqlite3.Connection, data: Upload, today: date, *, actor: Principal
 ) -> FileInfo:
-    """Attach a private PDF, JPEG, PNG or WebP (standard base64, up to 5 MiB). No public link is issued."""
-    _check(db, data.work_id, writing=True)
+    """Attach a PDF, JPEG, PNG or WebP (standard base64, up to 5 MiB) to a work or one task within it. Visible to recipients with portal detail access."""
+    ensure_work(db, data.work_id, writing=True)
+    ensure_task(db, data.work_id, data.task_id)
     if (
         db.execute(
             "SELECT count(*) FROM attachments WHERE work_id=?", (data.work_id,)
@@ -143,10 +139,11 @@ def add_attachment(
     content, mime = _validate(data)
     digest = hashlib.sha256(content).hexdigest()
     row = db.execute(
-        f"""INSERT INTO attachments(work_id,uploader,category,name,mime,size,sha256,content)
-        VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(work_id,sha256) DO NOTHING RETURNING {META}""",
+        f"""INSERT INTO attachments(work_id,task_id,uploader,category,name,mime,size,sha256,content)
+        VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(work_id,sha256) DO NOTHING RETURNING {META}""",
         (
             data.work_id,
+            data.task_id,
             actor.user.id,
             data.category,
             data.name,
@@ -180,7 +177,7 @@ def remove_attachment(
     db: sqlite3.Connection, data: Remove, today: date, *, actor: Principal
 ) -> FileInfo:
     """Delete a specific attachment after confirmation. Cancelled checks remain read-only."""
-    _check(db, data.work_id, writing=True)
+    ensure_work(db, data.work_id, writing=True)
     row = db.execute(
         f"DELETE FROM attachments WHERE work_id=? AND id=? RETURNING {META}",
         (data.work_id, data.id),

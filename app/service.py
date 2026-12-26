@@ -11,13 +11,17 @@ from . import (
     audit,
     auth,
     devices,
+    disputes,
     insights,
     licenses,
     portal,
+    portal_accounts,
     receivables,
+    requests_inbox,
     search,
     statements,
     timepacks,
+    work_tasks,
 )
 from . import models as m
 from .db import (
@@ -48,7 +52,11 @@ ACTOR_OPERATIONS = (
     *attachments.OPERATIONS,
     *devices.OPERATIONS,
     *portal.OPERATIONS,
+    *disputes.OPERATIONS,
+    *requests_inbox.OPERATIONS,
+    *portal_accounts.OPERATIONS,
     *timepacks.OPERATIONS,
+    *work_tasks.OPERATIONS,
     search.global_search,
 )
 ACTOR_NAMES = {fn.__name__ for fn in ACTOR_OPERATIONS}
@@ -69,6 +77,14 @@ auth.RULES.update(statements.RULES)
 auth.RULES.update(attachments.RULES)
 auth.RULES.update(devices.RULES)
 auth.RULES.update(portal.RULES)
+auth.RULES.update(disputes.RULES)
+responses.update(disputes.RESPONSES)
+auth.RULES.update(requests_inbox.RULES)
+responses.update(requests_inbox.RESPONSES)
+auth.RULES.update(portal_accounts.RULES)
+responses.update(portal_accounts.RESPONSES)
+auth.RULES.update(work_tasks.RULES)
+responses.update(work_tasks.RESPONSES)
 auth.RULES.update(timepacks.RULES)
 responses.update(timepacks.RESPONSES)
 auth.RULES.update(
@@ -132,6 +148,8 @@ def execute(
                 )
                 if isinstance(data, m.SaveSettings) and data.language is None:
                     omit.add("language")
+                if isinstance(data, attachments.Upload) and data.task_id is None:
+                    omit.add("task_id")
                 fingerprint = hashlib.sha256(
                     (name + data.model_dump_json(exclude=omit)).encode()
                 ).hexdigest()
@@ -318,6 +336,13 @@ def save_subscription(
 
 def work_detail(db: sqlite3.Connection, ident: int, today: date) -> Result:
     item = dict(record(db, "timed_ledger", ident))
+    dispute = db.execute(
+        """SELECT resolution IS NULL AS disputed,reason AS dispute_reason,
+            resolution AS dispute_resolution,resolution_reason AS dispute_reply FROM work_disputes WHERE work_id=?""",
+        (ident,),
+    ).fetchone()
+    if dispute:
+        item.update(dispute)
     item["overdue"] = bool(
         item["state"] == "done"
         and item["paid_minor"] < item["total_minor"]
@@ -339,6 +364,7 @@ def cancel_work(
 ) -> Result:
     """Cancel a completed unpaid check after explicit confirmation. Retains the original, reason and author. Reverse any payments first. Future license billing is unchanged."""
     row = record(db, "ledger", data.id, data.version)
+    disputes.check_edit(db, data.id)
     if row["state"] != "done":
         raise Problem("Можно отменить только выполненный чек")
     if row["paid_minor"]:
@@ -355,8 +381,10 @@ def cancel_work(
 def save_work(
     db: sqlite3.Connection, data: m.Work, today: date, *, actor: auth.Principal
 ) -> Result:
-    """Create or fully replace a task/check. Only done counts towards revenue. Hourly = minutes × rate / 60. Use cancel_work to cancel an unpaid check with a reason."""
+    """Create or fully replace a task/check. An active task may omit price_minor. Only done counts towards revenue and requires a price. Hourly = minutes × rate / 60. Use cancel_work to cancel an unpaid check with a reason."""
     prev = record(db, "ledger", data.id, data.version) if data.id else None
+    if prev:
+        disputes.check_edit(db, prev["id"])
     if prev and prev["state"] == "done" and data.state in ("active", "planned"):
         raise Problem("Для снятия начисления отмените чек")
     if prev and prev["state"] == "void":
@@ -379,7 +407,8 @@ def save_work(
         if data.kind == "hourly"
         else data.price_minor
     )
-    if not 1 <= total <= 99_999_999_999:
+    pending_price = not data.price_minor or (data.kind == "hourly" and not data.minutes)
+    if not pending_price and not 1 <= total <= 99_999_999_999:
         raise Problem("Сумма вне допустимого диапазона", 422)
     if data.state == "done" and data.work_date > today:
         raise Problem("Для будущей даты выберите запланированную задачу", 422)
@@ -435,6 +464,11 @@ def apply_payments(
     # execute() holds a write transaction from this snapshot through both writes.
     ids = tuple(versions)
     slots = ",".join("?" for _ in ids)
+    if db.execute(
+        f"SELECT 1 FROM work_disputes WHERE work_id IN ({slots}) AND resolution IS NULL LIMIT 1",
+        ids,
+    ).fetchone():
+        raise Problem("Сначала решите спор по задаче")
     rows = db.execute(
         f"""SELECT id,version,state,work_date,total_minor-paid_minor AS balance
             FROM ledger WHERE id IN ({slots})""",
@@ -644,8 +678,11 @@ def list_subscriptions(
 
 @operation
 def list_works(db: sqlite3.Connection, data: m.Works, today: date) -> Result:
-    """Search checks/tasks by work month range, state, balance status, payer, client or subscription. No dates = all time."""
+    """Search checks/tasks by work month range, state, balance status, payer, client or subscription. Use disputed=true for open disputes. No dates = all time."""
     extra = []
+    disputed = "EXISTS(SELECT 1 FROM work_disputes d WHERE d.work_id=id AND d.resolution IS NULL)"
+    if data.disputed is not None:
+        extra.append(disputed + "=:disputed")
     if data.state:
         extra.append("state=:state")
     elif not data.include_void:
@@ -662,7 +699,11 @@ def list_works(db: sqlite3.Connection, data: m.Works, today: date) -> Result:
     return page(
         db,
         data,
-        "SELECT *, " + LATE + " AS overdue FROM timed_ledger",
+        "SELECT *, "
+        + LATE
+        + " AS overdue, "
+        + disputed
+        + " AS disputed FROM timed_ledger",
         clause,
         "work_date DESC,id DESC",
         today,

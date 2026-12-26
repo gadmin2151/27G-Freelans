@@ -214,6 +214,41 @@ const events: Record<string, [string, string, string]> = {
 	reverse_payment: ["Отмена оплаты", "Anulare plată", "Reverse payment"],
 	issue_statement: ["Выпуск акта", "Emiterea actului", "Issue statement"],
 	set_statement_status: ["Статус акта", "Starea actului", "Statement status"],
+	save_work_task: ["Задача в чеке", "Activitate în factură", "Charge task"],
+	add_work_comment: [
+		"Добавлен комментарий",
+		"Comentariu adăugat",
+		"Comment added",
+	],
+	set_portal_details: [
+		"Доступ к материалам",
+		"Acces la materiale",
+		"Access to work details",
+	],
+	save_portal_account: ["Аккаунт клиента", "Cont client", "Customer account"],
+	portal_login: ["Вход в кабинет", "Autentificare în portal", "Portal login"],
+	portal_logout: ["Выход из кабинета", "Ieșire din portal", "Portal logout"],
+	portal_password: [
+		"Смена пароля кабинета",
+		"Parola portalului modificată",
+		"Portal password changed",
+	],
+	portal_task: ["Заявка клиента", "Solicitare client", "Customer request"],
+	portal_dispute: [
+		"Клиент оспорил задачу",
+		"Sarcină contestată",
+		"Task disputed",
+	],
+	resolve_dispute: [
+		"Решение по спору",
+		"Contestație soluționată",
+		"Dispute resolution",
+	],
+	read_task_notification: [
+		"Уведомление прочитано",
+		"Notificare citită",
+		"Notification read",
+	],
 	issue_portal_link: [
 		"Открыт доступ к кабинету",
 		"Acces la portal acordat",

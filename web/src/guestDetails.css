@@ -1,0 +1,155 @@
+.guest-overview {
+	background: var(--surface);
+	border-radius: 10px;
+	padding: 14px;
+}
+.guest-overview h3 {
+	font-size: 17px;
+	margin-bottom: 5px;
+}
+.guest-overview small,
+.guest-request,
+.guest-file,
+.guest-file span,
+.guest-preview,
+.guest-task-toggle,
+.guest-gallery figcaption {
+	display: flex;
+	align-items: center;
+	gap: 9px;
+}
+.guest-overview small {
+	margin-top: 8px;
+	color: var(--plum);
+	font-weight: 550;
+}
+.guest-details svg {
+	flex: none;
+}
+.guest-task {
+	border: 1px solid var(--line);
+	border-radius: 10px;
+	margin-top: 8px;
+}
+.guest-task-toggle {
+	justify-content: space-between;
+	text-align: left;
+	width: 100%;
+	border-radius: 9px;
+	padding: 12px;
+	font-weight: 600;
+}
+.guest-task-toggle small,
+.guest-file small,
+.guest-gallery small {
+	color: var(--muted);
+	font-weight: 450;
+	display: block;
+}
+.guest-task-toggle small,
+.guest-gallery small {
+	margin-top: 5px;
+}
+.guest-task-toggle:hover,
+.guest-task-toggle[aria-expanded="true"] {
+	background: var(--accent-soft);
+	color: var(--accent-strong);
+}
+.guest-task-toggle[aria-expanded="true"] svg {
+	transform: rotate(180deg);
+}
+.guest-materials {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 12px;
+	padding-top: 10px;
+}
+.guest-task .guest-materials {
+	padding: 12px;
+}
+.guest-details h4 {
+	margin: 0;
+	color: var(--body);
+	font-weight: 600;
+	font-size: 13px;
+}
+.guest-details .note,
+.guest-comment p {
+	white-space: pre-wrap;
+}
+.guest-comment {
+	border-left: 3px solid var(--border);
+	margin-top: 10px;
+	padding-left: 10px;
+}
+.guest-file {
+	font-size: 13px;
+	border-bottom: 1px solid var(--line);
+}
+.guest-file span,
+.guest-preview {
+	flex: 1;
+	min-width: 0;
+	text-align: left;
+	font-weight: 550;
+	overflow-wrap: anywhere;
+	padding-block: 8px;
+}
+.guest-preview {
+	color: var(--accent);
+	min-height: 44px;
+}
+.guest-preview:hover {
+	text-decoration: underline;
+}
+.guest-file small {
+	white-space: nowrap;
+}
+.guest-details .icon,
+.guest-gallery .icon {
+	flex: none;
+	width: 44px;
+	height: 44px;
+}
+.guest-request {
+	color: var(--muted);
+	justify-content: center;
+	flex-wrap: wrap;
+	min-height: 44px;
+}
+.guest-request[role="alert"] {
+	color: #a22f41;
+}
+dialog:has(> .guest-details) > .dialog-head {
+	position: sticky;
+	top: 0;
+	z-index: 1;
+	background: white;
+}
+dialog:has(> .guest-gallery) {
+	width: min(960px, 94vw);
+}
+.guest-gallery {
+	margin: 0;
+}
+.guest-gallery img,
+.guest-gallery .guest-request {
+	display: block;
+	width: 100%;
+	height: min(65dvh, 680px);
+	background: var(--night);
+	object-fit: contain;
+}
+.guest-gallery .guest-request {
+	display: flex;
+	background: var(--surface);
+}
+.guest-gallery figcaption {
+	justify-content: center;
+	padding: 14px;
+}
+.guest-gallery figcaption span {
+	flex: 1;
+	text-align: center;
+	overflow-wrap: anywhere;
+}

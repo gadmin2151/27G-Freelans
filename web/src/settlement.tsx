@@ -27,7 +27,7 @@ export function PaymentDate({ min }: { min: string }) {
 
 export const selectionLimit = 200;
 export function payable(w: Work) {
-	return w.state === "done" && w.total_minor > w.paid_minor;
+	return !w.disputed && w.state === "done" && w.total_minor > w.paid_minor;
 }
 
 export interface Selection {

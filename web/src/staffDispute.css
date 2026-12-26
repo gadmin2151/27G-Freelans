@@ -1,0 +1,26 @@
+.status.disputed {
+	background: var(--accent-soft);
+	color: var(--accent-strong);
+}
+.staff-dispute {
+	display: grid;
+	gap: 10px;
+	grid-template-columns: minmax(0, 1fr);
+	padding: 14px;
+	border-radius: 9px;
+	background: var(--surface);
+	border-left: 3px solid var(--teal);
+}
+.staff-dispute.open {
+	border-color: var(--coral);
+}
+.staff-dispute p {
+	margin-top: 4px;
+	white-space: pre-wrap;
+}
+.staff-dispute strong {
+	font-size: 13px;
+}
+.staff-dispute .footer {
+	flex-wrap: wrap;
+}

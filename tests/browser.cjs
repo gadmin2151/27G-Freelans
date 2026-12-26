@@ -628,6 +628,7 @@ async function test() {
 			.waitFor();
 		await fallback.close();
 		await testGuestPortal(browser, url, token);
+		await require("./cabinet.cjs")(browser, url, token, page);
 		await page.reload();
 		await button("Компании").click();
 		await button("Кабинет плательщика · Demo Studio SRL").click();

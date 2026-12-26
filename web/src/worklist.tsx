@@ -36,6 +36,7 @@ import {
 	useStore,
 	type Work,
 } from "./core";
+import { dispute } from "./disputeMessages";
 import { LicenseSummary, LicenseTable } from "./licenses";
 import {
 	payable,
@@ -45,12 +46,22 @@ import {
 } from "./settlement";
 import { TotalHeading } from "./totals";
 import { t } from "./workMessages";
+import "./staffDispute.css";
 
 export function Status({
 	work: w,
 }: {
-	work: Pick<Work, "state" | "paid_minor" | "total_minor" | "overdue">;
+	work: Pick<Work, "state" | "paid_minor" | "total_minor" | "overdue"> & {
+		disputed?: boolean;
+	};
 }) {
+	if (w.disputed)
+		return (
+			<span className="status disputed">
+				<i />
+				{dispute("Оспорено")}
+			</span>
+		);
 	const [color, label] =
 		w.state !== "done"
 			? [w.state, stages[w.state]]
@@ -183,7 +194,7 @@ export function WorkTable({
 										{w.title}
 									</button>
 									<small>
-										{w.kind === "hourly"
+										{w.kind === "hourly" && w.price_minor > 0
 											? duration(w.minutes) +
 												" × " +
 												money(w.price_minor) +
@@ -201,7 +212,13 @@ export function WorkTable({
 									{w.payer}
 								</td>
 								<td className="amount">
-									{money(w.total_minor)} <span>{currency}</span>
+									{w.total_minor > 0 ? (
+										<>
+											{money(w.total_minor)} <span>{currency}</span>
+										</>
+									) : (
+										<span>{t("Цена не задана")}</span>
+									)}
 									{!compact &&
 										w.state === "done" &&
 										w.paid_minor > 0 &&
@@ -347,14 +364,14 @@ export function Works() {
 				<KindFilter kind={f.kind} set={(kind) => change({ kind })} />
 				<select
 					aria-label={t("Статус")}
-					value={f.status || f.state || ""}
+					value={f.disputed ? "disputed" : f.status || f.state || ""}
 					onChange={(e) => {
 						const v = e.target.value;
-						change(
-							v in stages
-								? { state: v as Stage, status: undefined }
-								: { status: v || undefined, state: undefined },
-						);
+						change({
+							disputed: v === "disputed" || undefined,
+							state: v in stages ? (v as Stage) : undefined,
+							status: v && v !== "disputed" && !(v in stages) ? v : undefined,
+						});
 					}}
 				>
 					<option value="">{t("Все статусы")}</option>
@@ -364,6 +381,7 @@ export function Works() {
 						</option>
 					))}
 					<option value="outstanding">{t("К получению")}</option>
+					<option value="disputed">{dispute("Спорные работы")}</option>
 					<option value="unpaid">{t("Без оплаты")}</option>
 					<option value="partial">{t("Частично")}</option>
 					<option value="overdue">{t("Просрочено")}</option>

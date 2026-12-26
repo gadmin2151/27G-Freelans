@@ -7,7 +7,7 @@ from datetime import date, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-SCHEMA_VERSION = 16
+SCHEMA_VERSION = 22
 ZONE = ZoneInfo("Europe/Chisinau")
 SCHEMA = Path(__file__).with_name("schema.sql")
 
@@ -31,6 +31,7 @@ def connection(path: Path) -> Iterator[sqlite3.Connection]:
     db = sqlite3.connect(path, timeout=5, isolation_level=None)
     try:
         db.row_factory = sqlite3.Row
+        db.create_function("crm_today", 0, lambda: today_local().isoformat())
         db.create_function("fold", 1, str.casefold, deterministic=True)
         db.create_function("subscription_due", 2, subscription_due, deterministic=True)
         db.execute("PRAGMA foreign_keys=ON")

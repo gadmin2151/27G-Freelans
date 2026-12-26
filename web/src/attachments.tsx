@@ -11,9 +11,13 @@ const t = translator({
 	Другое: ["Altele", "Other"],
 	"Тип вложения": ["Tipul fișierului", "Attachment type"],
 	Прикрепить: ["Atașați", "Attach"],
-	"До 12 файлов по 5 МБ. Только для сотрудников с доступом.": [
-		"Până la 12 fișiere de 5 MB. Doar pentru personalul autorizat.",
-		"Up to 12 files of 5 MB each. Only accessible to authorized staff.",
+	"На весь чек до 12 файлов по 5 МБ.": [
+		"Până la 12 fișiere de 5 MB fiecare pentru întreaga factură.",
+		"Up to 12 files per charge, 5 MB each.",
+	],
+	"На этом чеке уже 12 файлов": [
+		"Factura are deja 12 fișiere",
+		"This charge already has 12 files",
 	],
 	"Размер файла до 5 МБ": [
 		"Maximum 5 MB per fișier",
@@ -43,6 +47,7 @@ const kinds = {
 } as const;
 type Attachment = {
 	id: number;
+	task_id: number | null;
 	name: string;
 	mime: string;
 	category: keyof typeof kinds;
@@ -75,14 +80,31 @@ async function download(id: number, work_id: number) {
 	setTimeout(() => URL.revokeObjectURL(link.href), 30000);
 }
 
-export function Attachments({ work }: { work: Work }) {
-	const { can, refresh } = useStore();
-	const work_id = work.id;
-	const { result, error } = useQuery<{ items: Attachment[] }>(
+export function useAttachments(work_id: number) {
+	const { can } = useStore();
+	return useQuery<{ items: Attachment[] }>(
 		"list_attachments",
 		{ work_id },
+		can("attachments.read"),
 	);
-	const [category, pick] = useState("contract");
+}
+
+export function Attachments({
+	work,
+	taskId = null,
+	files,
+}: {
+	work: Work;
+	taskId?: number | null;
+	files: ReturnType<typeof useAttachments>;
+}) {
+	const { can, refresh } = useStore();
+	const work_id = work.id;
+	const { result, error } = files;
+	const items = result?.items.filter(
+		(file) => (file.task_id ?? null) === taskId,
+	);
+	const [category, pick] = useState(taskId === null ? "contract" : "photo");
 	const [busy, setBusy] = useState(false);
 	const [fault, fail] = useState("");
 	const [remove, ask] = useState<number>();
@@ -112,6 +134,7 @@ export function Attachments({ work }: { work: Work }) {
 			try {
 				await api("add_attachment", {
 					work_id,
+					task_id: taskId,
 					category,
 					name: file.name,
 					content_base64: await read(file),
@@ -125,7 +148,7 @@ export function Attachments({ work }: { work: Work }) {
 	return (
 		<section className="files">
 			<h3>
-				{t("Вложения")} {result && <small>· {result.items.length}</small>}
+				{t("Вложения")} {items && <small>· {items.length}</small>}
 			</h3>
 			{editable && result && left > 0 && (
 				<>
@@ -166,15 +189,15 @@ export function Attachments({ work }: { work: Work }) {
 						</button>
 					</div>
 					<small>
-						{t("До 12 файлов по 5 МБ. Только для сотрудников с доступом.")} PDF,
-						JPEG, PNG, WebP.
+						{t("На весь чек до 12 файлов по 5 МБ.")} PDF, JPEG, PNG, WebP.
 					</small>
 				</>
 			)}
-			{!editable && result?.items.length === 0 && (
-				<small>{t("Нет вложений")}</small>
+			{editable && left === 0 && (
+				<small>{t("На этом чеке уже 12 файлов")}</small>
 			)}
-			{result?.items.map((f) => (
+			{!editable && items?.length === 0 && <small>{t("Нет вложений")}</small>}
+			{items?.map((f) => (
 				<div key={f.id} className="file-row">
 					<div>
 						<strong>{f.name}</strong>

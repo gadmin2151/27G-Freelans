@@ -5,15 +5,26 @@ import secrets
 import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from time import time
 from typing import Any, Literal, Self
+from urllib.parse import quote
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Response
 from pydantic import Field, StrictBool, model_validator
 
-from . import auth, receivables, statements
+from . import (
+    attachments,
+    auth,
+    disputes,
+    guest_notifications,
+    portal_accounts,
+    receivables,
+    requests_inbox,
+    statements,
+    work_tasks,
+)
 from . import models as m
 from .audit import log_event
 from .db import Problem, connection, preferences, today_local
@@ -29,6 +40,7 @@ class NewLink(m.Mutation):
     role: Role
     days: int = Field(strict=True, ge=1, le=90, default=7)
     allow_statements: StrictBool = False
+    allow_details: StrictBool = False
 
     @model_validator(mode="after")
     def limit_scope(self) -> Self:
@@ -45,6 +57,10 @@ class Issued(Output):
 
 class Revoke(m.Mutation):
     id: m.Id
+
+
+class SetDetails(Revoke):
+    allow_details: StrictBool
 
 
 class Revoked(Output):
@@ -67,6 +83,7 @@ class Link(Output):
     company: str
     role: Role
     allow_statements: bool
+    allow_details: bool
     issued: int
     expires: int
     revoked: int | None
@@ -90,7 +107,7 @@ class Feedback(Output):
 def issue_portal_link(
     db: sqlite3.Connection, data: NewLink, today: date, *, actor: auth.Principal
 ) -> Issued:
-    """Admin only. Create a private /#portal=<token> link for 1–90 days. A client sees completed work/time only. Use payer for a client paying for its own and/or partner work. Their portal opens on outstanding charges, with access to payment history and optionally sent statements. Return the token once. Never log it, send it without approval or pass a request_id."""
+    """Admin only. Create a private /#portal=<token> link for 1–90 days. A client sees completed work/time only by default. allow_details exposes in-progress work, all work notes, tasks, files, photos, and comments, and allows disputes. Only enable with approval. Use payer for a client paying for its own and/or partner work. Their portal opens on outstanding charges, with access to payment history and optionally sent statements. Return the token once. Never log it, send it without approval or pass a request_id."""
     if not db.execute(
         "SELECT 1 FROM companies WHERE id=? AND archived=0", (data.company_id,)
     ).fetchone():
@@ -99,12 +116,13 @@ def issue_portal_link(
     now = int(time())
     expires = now + data.days * 86400
     key = db.execute(
-        """INSERT INTO portal_links(company_id,role,allow_statements,digest,issued_by,issued,expires)
-           VALUES(?,?,?,?,?,?,?)""",
+        """INSERT INTO portal_links(company_id,role,allow_statements,allow_details,digest,issued_by,issued,expires)
+           VALUES(?,?,?,?,?,?,?,?)""",
         (
             data.company_id,
             data.role,
             data.allow_statements,
+            data.allow_details,
             auth.digest(token),
             actor.user.id,
             now,
@@ -120,7 +138,7 @@ def revoke_portal_link(
 ) -> Revoked:
     """Revoke a guest link permanently. Existing guest responses are preserved."""
     row = db.execute(
-        "UPDATE portal_links SET revoked=coalesce(revoked,unixepoch()) WHERE id=? RETURNING id, revoked",
+        "UPDATE portal_links SET revoked=coalesce(revoked,unixepoch()) WHERE id=? AND id NOT IN (SELECT id FROM portal_accounts) RETURNING id, revoked",
         (data.id,),
     ).fetchone()
     if not row:
@@ -128,19 +146,39 @@ def revoke_portal_link(
     return Revoked.model_validate(dict(row))
 
 
+LINK_FIELDS = """SELECT l.id,c.name company,l.role,l.allow_statements,l.allow_details,l.issued,l.expires,l.revoked,
+               l.revoked IS NULL AND l.expires>unixepoch() AS active"""
+LINK_SOURCE = """ FROM portal_links l JOIN companies c ON c.id=l.company_id
+    WHERE NOT EXISTS(SELECT 1 FROM portal_accounts a WHERE a.id=l.id)"""
+
+
+def set_portal_details(
+    db: sqlite3.Connection, data: SetDetails, today: date, *, actor: auth.Principal
+) -> Link:
+    """Enable or disable access to in-progress work, all notes, comments, attachments and disputes for an existing temporary link. Verify the scope before granting."""
+    if not db.execute(
+        """UPDATE portal_links SET allow_details=? WHERE id=?
+        AND revoked IS NULL AND expires>unixepoch() AND id NOT IN (SELECT id FROM portal_accounts)""",
+        (data.allow_details, data.id),
+    ).rowcount:
+        raise Problem("Ссылка недоступна", 404)
+    return Link.model_validate(
+        dict(
+            db.execute(LINK_FIELDS + LINK_SOURCE + " AND l.id=?", (data.id,)).fetchone()
+        )
+    )
+
+
 def list_portal_links(
     db: sqlite3.Connection, data: Links, today: date, *, actor: auth.Principal
 ) -> Page[Link]:
     """List external access grants and their scope. Timestamps are Unix seconds. No secrets."""
-    source = " FROM portal_links l JOIN companies c ON c.id=l.company_id"
+    source = LINK_SOURCE
     if data.company_id:
-        source += " WHERE l.company_id=:company_id"
+        source += " AND l.company_id=:company_id"
     params = data.model_dump()
     rows = db.execute(
-        """SELECT l.id, c.name company,l.role,l.allow_statements,l.issued,l.expires,l.revoked,
-               l.revoked IS NULL AND l.expires>unixepoch() AS active"""
-        + source
-        + " ORDER BY l.id DESC LIMIT :limit OFFSET :offset",
+        LINK_FIELDS + source + " ORDER BY l.id DESC LIMIT :limit OFFSET :offset",
         params,
     )
     return Page[Link](
@@ -179,6 +217,7 @@ def list_portal_feedback(
 
 OPERATIONS = (
     issue_portal_link,
+    set_portal_details,
     revoke_portal_link,
     list_portal_links,
     list_portal_feedback,
@@ -190,12 +229,18 @@ CATALOG: dict[str, tuple[str, str, dict[str, Any]]] = {
         "Создать временную ссылку для одной компании",
         {"company_id": 1, "role": "client", "days": 7, "allow_statements": False},
     ),
+    "set_portal_details": (
+        "Кабинеты",
+        "Изменить доступ к материалам задач",
+        {"id": 1, "allow_details": False},
+    ),
     "revoke_portal_link": ("Кабинеты", "Отозвать ссылку", {"id": 1}),
     "list_portal_links": ("Кабинеты", "Внешний доступ по компаниям", {}),
     "list_portal_feedback": ("Кабинеты", "Подтверждения и замечания по работам", {}),
 }
 RESPONSES: dict[type[m.Input], type[Output]] = {
     NewLink: Issued,
+    SetDetails: Link,
     Revoke: Revoked,
     Links: Page[Link],
     Replies: Page[Feedback],
@@ -204,7 +249,7 @@ RESPONSES: dict[type[m.Input], type[Output]] = {
 
 class View(receivables.Filters):
     # Older consumers sending {} still get all completed work.
-    section: Literal["home", "works", "payments", "statements"] = "works"
+    section: Literal["home", "works", "active", "payments", "statements"] = "works"
 
 
 class Respond(m.Input):
@@ -224,35 +269,32 @@ class Respond(m.Input):
 def guest(
     path: Path, request: Request, *, writing: bool = False
 ) -> Iterator[tuple[sqlite3.Connection, sqlite3.Row]]:
-    match = re.fullmatch(
-        r"Portal (pt\.[A-Za-z0-9_-]{43})", request.headers.get("authorization", "")
-    )
-    if not match:
-        raise Problem("Ссылка недоступна", 401)
-    digest = auth.digest(match[1])
-    with connection(path) as db:
-        # Avoid granting a write lock to unauthenticated visitors. Always
-        # recheck authorization inside the transaction in case of revocation.
-        if (
-            writing
-            and not db.execute(
-                "SELECT 1 FROM portal_links WHERE digest=? AND revoked IS NULL AND expires>unixepoch()",
-                (digest,),
+    def authorize(db: sqlite3.Connection) -> sqlite3.Row:
+        header = request.headers.get("authorization", "")
+        if header == "Portal session":
+            grant = portal_accounts.session_grant(db, request)
+        else:
+            match = re.fullmatch(r"Portal (pt\.[A-Za-z0-9_-]{43})", header)
+            if not match:
+                raise Problem("Ссылка недоступна", 401)
+            grant = db.execute(
+                """SELECT l.id,l.role,l.allow_statements,l.allow_details,l.company_id,c.name company,l.expires,NULL AS account_id
+                   FROM portal_links l JOIN companies c ON c.id=l.company_id
+                   JOIN users u ON u.id=l.issued_by
+                   WHERE l.digest=? AND l.revoked IS NULL AND l.expires>unixepoch()
+                   AND c.archived=0 AND u.active=1 AND u.admin=1
+                   AND NOT EXISTS(SELECT 1 FROM portal_accounts a WHERE a.id=l.id)""",
+                (auth.digest(match[1]),),
             ).fetchone()
-        ):
-            raise Problem("Ссылка недоступна", 401)
-        db.execute("BEGIN IMMEDIATE" if writing else "BEGIN")
-        grant = db.execute(
-            """SELECT l.id,l.role,l.allow_statements,l.company_id,c.name company,l.expires
-               FROM portal_links l JOIN companies c ON c.id=l.company_id
-               JOIN users u ON u.id=l.issued_by
-               WHERE l.digest=? AND l.revoked IS NULL AND l.expires>unixepoch()
-               AND c.archived=0 AND u.active=1 AND u.admin=1""",
-            (digest,),
-        ).fetchone()
         if not grant:
             raise Problem("Ссылка недоступна", 401)
-        yield db, grant
+        return grant
+
+    with connection(path) as db:
+        if writing:
+            authorize(db)
+        db.execute("BEGIN IMMEDIATE" if writing else "BEGIN")
+        yield db, authorize(db)
 
 
 def party(grant: sqlite3.Row) -> str:
@@ -265,6 +307,7 @@ def ledger(db: sqlite3.Connection, grant: sqlite3.Row, data: View) -> dict[str, 
     info = preferences(db)
     result: dict[str, object] = {
         "role": grant["role"],
+        "allow_details": bool(grant["allow_details"]),
         "company": grant["company"],
         "language": info["language"],
         "allow_statements": bool(grant["allow_statements"]),
@@ -278,11 +321,16 @@ def ledger(db: sqlite3.Connection, grant: sqlite3.Row, data: View) -> dict[str, 
         "limit": data.limit,
         "offset": data.offset,
     }
+    if grant["account_id"]:
+        result.update(
+            account_id=grant["account_id"],
+            clients=portal_accounts.allowed_clients(db, grant),
+        )
     works = data.section in ("works", "home")
     filters = data.model_fields_set & {"status", "scope", "month", "search"}
     if filters and not (payer and works):
         raise Problem("Недостаточно прав", 403)
-    if payer:
+    if payer and data.section != "active":
         today = today_local()
         totals = receivables.balance(db, grant["company_id"], today)
         result.update(
@@ -298,7 +346,13 @@ def ledger(db: sqlite3.Connection, grant: sqlite3.Row, data: View) -> dict[str, 
                 db, grant["company_id"], data, today, link_id=grant["id"], totals=totals
             )
             return result | page.model_dump(mode="json")
-    if works:
+    if data.section == "active" and (grant["account_id"] or grant["allow_details"]):
+        fields = "w.id,w.version,w.title,w.work_date,w.minutes,w.kind,NULL response,NULL message"
+        if payer:
+            fields += ",c.name AS client"
+        source = f" FROM works w JOIN companies c ON c.id=w.client_id WHERE w.state='active' AND {party(grant)}=:company"
+        order = "w.id DESC"
+    elif works:
         fields = "w.id,w.version,w.title,w.work_date,w.minutes+w.pack_minutes AS minutes,w.kind,f.response,f.message"
         source = """ FROM timed_ledger w LEFT JOIN portal_feedback f ON f.link_id=:link AND f.work_id=w.id AND f.version=w.version
                    WHERE w.state='done' AND w.client_id=:company"""
@@ -335,6 +389,7 @@ def submit(db: sqlite3.Connection, grant: sqlite3.Row, data: Respond) -> dict[st
         raise Problem("Запись не найдена", 404)
     if row["version"] != data.version:
         raise Problem("Данные изменились", 409)
+    disputes.check_edit(db, data.work_id)
     inserted = db.execute(
         """INSERT INTO portal_feedback(link_id,work_id,version,title,submitted,response,message)
             VALUES(?,?,?,?,unixepoch(),?,?) ON CONFLICT(link_id,work_id,version) DO NOTHING""",
@@ -367,11 +422,136 @@ def submit(db: sqlite3.Connection, grant: sqlite3.Row, data: Respond) -> dict[st
     return {"work_id": data.work_id}
 
 
+def visible_work(
+    db: sqlite3.Connection, grant: sqlite3.Row, work_id: int
+) -> sqlite3.Row:
+    if not grant["allow_details"]:
+        raise Problem("Недостаточно прав", 403)
+    row = db.execute(
+        f"""SELECT w.id AS work_id,w.title,w.note,w.work_date,w.minutes+w.pack_minutes AS minutes,w.state,w.version
+        FROM timed_ledger w WHERE w.id=? AND {party(grant)}=? AND w.state IN ('done','active')""",
+        (work_id, grant["company_id"]),
+    ).fetchone()
+    if not row:
+        raise Problem("Запись не найдена", 404)
+    return row
+
+
 def mount(app: FastAPI, path: Path) -> None:
+    @app.post("/portal/dispute", include_in_schema=False)
+    def dispute(request: Request, data: disputes.Dispute) -> dict[str, int]:
+        with guest(path, request, writing=True) as (db, grant):
+            return disputes.open_dispute(db, grant, data)
+
+    @app.post("/portal/create_task", include_in_schema=False)
+    def create_task(
+        request: Request, data: requests_inbox.NewRequest
+    ) -> dict[str, int]:
+        with guest(path, request, writing=True) as (db, grant):
+            return requests_inbox.create_task(db, grant, data)
+
+    @app.post("/portal/notifications", include_in_schema=False)
+    def notifications(request: Request, data: m.Page) -> guest_notifications.Notices:
+        with guest(path, request) as (db, grant):
+            return guest_notifications.list_notices(db, grant, data)
+
+    @app.post("/portal/read_notification", include_in_schema=False)
+    def read_notification(
+        request: Request, data: guest_notifications.ReadNotice
+    ) -> dict[str, bool]:
+        with guest(path, request, writing=True) as (db, grant):
+            return guest_notifications.read_notice(db, grant, data)
+
+    @app.post("/portal/work", include_in_schema=False)
+    def work(request: Request, data: work_tasks.Tasks) -> dict[str, object]:
+        with guest(path, request) as (db, grant):
+            item = dict(visible_work(db, grant, data.work_id))
+            if item["state"] == "done":
+                decision = db.execute(
+                    """SELECT c.completed_on,d.resolution,d.link_id,d.reason,d.resolution_reason
+                   FROM work_completions c LEFT JOIN work_disputes d ON d.work_id=c.work_id WHERE c.work_id=?""",
+                    (data.work_id,),
+                ).fetchone()
+                if decision:
+                    day = date.fromisoformat(decision["completed_on"])
+                    deadline = day + timedelta(days=disputes.DISPUTE_DAYS)
+                    item.update(
+                        dispute_until=deadline.isoformat(),
+                        can_dispute=not decision["link_id"]
+                        and day <= today_local() <= deadline,
+                        disputed=bool(
+                            decision["link_id"] and not decision["resolution"]
+                        ),
+                        dispute_resolution=decision["resolution"],
+                    )
+                    if decision["link_id"] == grant["id"]:
+                        item.update(
+                            dispute_reason=decision["reason"],
+                            dispute_reply=decision["resolution_reason"],
+                        )
+            files = db.execute(
+                """SELECT id,task_id,name,size,mime,category FROM attachments
+                    WHERE work_id=? ORDER BY id DESC LIMIT ?""",
+                (data.work_id, attachments.MAX_FILES),
+            )
+            item["attachments"] = [dict(row) for row in files]
+            item["tasks"] = work_tasks.task_page(
+                db, data.work_id, data.limit, data.offset
+            )
+            return item
+
+    @app.post("/portal/comments", include_in_schema=False)
+    def comments(
+        request: Request, data: work_tasks.Comments
+    ) -> Page[work_tasks.Comment]:
+        with guest(path, request) as (db, grant):
+            visible_work(db, grant, data.work_id)
+            return work_tasks.comment_page(
+                db, data.work_id, data.task_id, data.limit, data.offset
+            )
+
+    @app.post("/portal/attachment", include_in_schema=False)
+    def attachment(request: Request, data: attachments.Download) -> Response:
+        with guest(path, request) as (db, grant):
+            visible_work(db, grant, data.work_id)
+            row = db.execute(
+                "SELECT name,mime,content FROM attachments WHERE work_id=? AND id=?",
+                (data.work_id, data.id),
+            ).fetchone()
+            if not row:
+                raise Problem("Файл не найден", 404)
+            return Response(
+                content=row["content"],
+                media_type=row["mime"],
+                headers={
+                    "Content-Disposition": "attachment; filename*=UTF-8''"
+                    + quote(row["name"], safe="")
+                },
+            )
+
     @app.post("/portal/view", include_in_schema=False)
     def view(request: Request, data: View) -> dict[str, object]:
         with guest(path, request) as (db, grant):
-            return ledger(db, grant, data)
+            result = ledger(db, grant, data)
+            items = result["items"]
+            if (
+                grant["allow_details"]
+                and data.section in ("home", "works")
+                and isinstance(items, list)
+                and items
+            ):
+                ids = tuple(row["id"] for row in items)
+                marks = ",".join("?" for _ in ids)
+                opened = {
+                    r[0]
+                    for r in db.execute(
+                        f"SELECT work_id FROM work_disputes WHERE work_id IN ({marks}) AND resolution IS NULL",
+                        ids,
+                    )
+                }
+                for row in items:
+                    row["disputed"] = row["id"] in opened
+            return result
 
     @app.post("/portal/respond", include_in_schema=False)
     def respond(request: Request, data: Respond) -> dict[str, int]:

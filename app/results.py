@@ -1,6 +1,7 @@
 """Shared JSON response contracts for OpenAPI, web and MCP."""
 
 from datetime import date
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
@@ -86,6 +87,10 @@ class LicenseOverview(Output):
 
 
 class WorkRecord(ChargeRecord):
+    disputed: bool = False
+    dispute_reason: str | None = None
+    dispute_resolution: Literal["done", "void"] | None = None
+    dispute_reply: str | None = None
     client: str
     payer: str
     work_date: date

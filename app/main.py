@@ -26,6 +26,7 @@ from . import (
     auth,
     docs,
     portal,
+    portal_accounts,
     tokens,
     twofactor,
 )
@@ -84,6 +85,7 @@ class Guard:
         self.public_host = public_host
 
         self.failed: deque[float] = deque(maxlen=32)
+        self.portal_failed: deque[float] = deque(maxlen=32)
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
@@ -129,15 +131,28 @@ class Guard:
         api = path.startswith("/api/")
         setup = path == "/session/setup"
         security = path.startswith(("/session/2fa/", "/session/tokens/"))
-        browser_auth = (security and path != "/session/tokens/list") or path in {
-            "/session/login",
-            "/session/activate",
-            "/session/change",
-            "/session/setup",
-        }
-        while self.failed and self.failed[0] < now - 60:
-            self.failed.popleft()
-        if browser_auth and len(self.failed) >= 15:
+        portal_auth = path in ("/portal/login", "/portal/password")
+        if (
+            portal_auth or path in ("/portal/logout", "/portal/create_task")
+        ) and headers.get("content-type", "").split(";")[
+            0
+        ].strip().lower() != "application/json":
+            return await reject(415, "Ожидается JSON")
+        failed = self.portal_failed if portal_auth else self.failed
+        browser_auth = (
+            portal_auth
+            or (security and path != "/session/tokens/list")
+            or path
+            in {
+                "/session/login",
+                "/session/activate",
+                "/session/change",
+                "/session/setup",
+            }
+        )
+        while failed and failed[0] < now - 60:
+            failed.popleft()
+        if browser_auth and len(failed) >= 15:
             return await reject(429, "Слишком много попыток. Повторите через минуту")
         if (
             api
@@ -182,7 +197,7 @@ class Guard:
                     and message["status"] >= 400
                     and message["status"] != 428
                 ):
-                    self.failed.append(now)
+                    failed.append(now)
                 if public:
                     message["headers"].append(
                         (b"strict-transport-security", b"max-age=31536000")
@@ -253,6 +268,7 @@ def create_app() -> FastAPI:
     app.include_router(twofactor.router)
     app.include_router(tokens.router)
     portal.mount(app, private)
+    portal_accounts.mount(app, private)
     app.add_middleware(Guard, digest=digest, private=private, public_host=public_host)
     app.add_middleware(
         TrustedHostMiddleware,

@@ -1,6 +1,7 @@
 import { translator } from "./i18n";
 
 export const t = translator({
+	"Цена не задана": ["Preț nestabilit", "Price not set"],
 	"0,00": ["0,00", "0.00"],
 	"Сумма в {currency}, максимум две цифры после запятой": [
 		"Suma în {currency}, cu cel mult două zecimale",

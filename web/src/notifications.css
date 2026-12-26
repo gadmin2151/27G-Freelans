@@ -1,0 +1,109 @@
+.notification-bell {
+	position: relative;
+	display: grid;
+	place-items: center;
+	border: 1px solid var(--border);
+	color: var(--muted);
+	background: #fff;
+	width: 40px;
+	height: 40px;
+	flex: none;
+	border-radius: 8px;
+}
+.notification-bell:hover {
+	color: var(--accent);
+	border-color: var(--accent);
+}
+.notification-count {
+	position: absolute;
+	top: -7px;
+	right: -6px;
+	padding: 0 4px;
+	min-width: 18px;
+	border-radius: 12px;
+	background: var(--accent);
+	color: white;
+	font-size: 11px;
+	font-weight: 650;
+	line-height: 18px;
+}
+.guest-head .notification-bell {
+	margin-inline-start: auto;
+	background: #211a37a6;
+	border-color: #ffffff45;
+	color: white;
+}
+.guest-head .notification-bell:hover,
+.guest-head .notification-bell:focus-visible {
+	outline-color: var(--sun);
+	border-color: var(--sun);
+}
+.guest-head .notification-count {
+	background: var(--sun);
+	color: var(--night);
+}
+.guest-head .notification-bell + .portal-account-menu {
+	margin-inline-start: 0;
+}
+.notification-panel {
+	font-size: 14px;
+	font-weight: 400;
+	padding: 0 var(--unit) var(--unit);
+	color: var(--body);
+}
+.notification-panel .pager {
+	padding: 14px 0 0;
+}
+.notification-list {
+	margin-top: 10px;
+	max-height: 58dvh;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+}
+.notification-row {
+	display: grid;
+	align-items: center;
+	grid-template-columns: 8px minmax(0, 1fr) auto;
+	gap: 12px;
+	text-align: left;
+	width: 100%;
+	border-top: 1px solid var(--line);
+	padding: 12px 6px;
+	overflow-wrap: anywhere;
+}
+.notification-row::before {
+	content: "";
+	height: 8px;
+	border-radius: 50%;
+}
+.notification-row.unread::before {
+	background: var(--accent);
+}
+.notification-row > span {
+	display: grid;
+	gap: 4px;
+}
+.notification-row strong {
+	color: var(--ink);
+	font-weight: 500;
+}
+.notification-row.unread strong {
+	font-weight: 700;
+}
+.notification-row small {
+	font-size: 12px;
+	color: var(--muted);
+}
+.notification-row[data-kind="dispute"] {
+	background: #fff1f1;
+	border-inline-start: 3px solid #b13440;
+}
+.notification-row[data-kind="dispute"] small:first-child {
+	color: #a22838;
+	font-weight: 650;
+}
+.notification-row:hover,
+.notification-row:focus-visible {
+	outline-offset: -2px;
+	background: var(--accent-soft);
+}

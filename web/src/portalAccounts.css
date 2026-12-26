@@ -1,0 +1,97 @@
+.portal-accounts .tools h2 {
+	font-size: 17px;
+}
+.portal-address {
+	flex-wrap: wrap;
+	background: var(--surface);
+	font-size: 13px;
+}
+.portal-address code {
+	user-select: all;
+	color: var(--ink);
+}
+.portal-address button {
+	margin-inline-start: auto;
+	min-height: 32px;
+}
+.portal-address p {
+	flex-basis: 100%;
+}
+.portal-account-editor .input-wrap input,
+.portal-password .input-wrap input,
+.portal-partners input[type="search"] {
+	width: 100%;
+}
+.portal-account-editor .check {
+	overflow-wrap: anywhere;
+	line-height: 1.5;
+	cursor: pointer;
+}
+.portal-account-editor .check input {
+	flex: none;
+}
+.portal-partners {
+	margin: 0;
+	padding: 10px 0 0;
+	min-width: 0;
+	border: 0;
+	border-top: 1px solid var(--line);
+}
+.portal-partners legend {
+	font-weight: 600;
+	padding: 0 10px 0 0;
+}
+.portal-partners input[type="search"] {
+	margin-top: 10px;
+}
+.portal-companies {
+	max-height: 156px;
+	overflow-y: auto;
+	margin: 6px 0;
+	padding: 0 6px;
+}
+.portal-companies label {
+	min-height: 38px;
+	padding-block: 5px;
+}
+.guest-brand:has(.portal-account-menu),
+.portal-account-menu {
+	flex-wrap: wrap;
+}
+.portal-account-menu {
+	display: flex;
+	gap: 8px;
+	margin-inline-start: auto;
+}
+.portal-account-menu button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 7px;
+	border-radius: 8px;
+	border: 1px solid #ffffff45;
+	background: #211a37a6;
+	min-height: 40px;
+	padding: 6px 12px;
+	font-size: 13px;
+	font-weight: 550;
+	color: white;
+}
+.portal-account-menu button:hover {
+	background: var(--night);
+	border-color: var(--sun);
+}
+.portal-account-menu button:focus-visible {
+	outline-color: var(--sun);
+}
+@media (max-width: 680px) {
+	.portal-account-menu {
+		width: 100%;
+	}
+	.portal-account-menu button {
+		flex: 1 1 auto;
+	}
+	.portal-accounts .guest-row .guest-main {
+		flex-basis: 100%;
+	}
+}
